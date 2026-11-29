@@ -8,11 +8,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.stream.Collectors;
 
 /**
@@ -93,6 +95,60 @@ public class GlobalExceptionHandler {
                 List.of(ex.getMessage())
         );
         return Mono.just(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(errorResponse));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public Mono<ResponseEntity<ErrorResponse>> handleResponseStatusException(
+            ResponseStatusException ex, ServerWebExchange exchange) {
+        String path = exchange.getRequest().getPath().value();
+        log.warn("Response status exception on path {}: {}", path, ex.getMessage());
+
+        String errorName = ex.getStatusCode().toString();
+        String message = ex.getReason() != null ? ex.getReason() : errorName;
+
+        ErrorResponse errorResponse = new ErrorResponse(
+                ex.getStatusCode().value(),
+                errorName,
+                errorName,
+                message,
+                path,
+                List.of(message)
+        );
+        return Mono.just(ResponseEntity.status(ex.getStatusCode()).body(errorResponse));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Mono<ResponseEntity<ErrorResponse>> handleIllegalArgumentException(
+            IllegalArgumentException ex, ServerWebExchange exchange) {
+        String path = exchange.getRequest().getPath().value();
+        log.warn("Illegal argument on path {}: {}", path, ex.getMessage());
+
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "ILLEGAL_ARGUMENT",
+                "Bad Request",
+                ex.getMessage(),
+                path,
+                List.of(ex.getMessage())
+        );
+        return Mono.just(ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse));
+    }
+
+    @ExceptionHandler(RejectedExecutionException.class)
+    public Mono<ResponseEntity<ErrorResponse>> handleRejectedExecution(
+            RejectedExecutionException ex, ServerWebExchange exchange) {
+        String path = exchange.getRequest().getPath().value();
+        log.error("Execution worker capacity saturated on path {}: {}", path, ex.getMessage());
+
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                "EXECUTION_CAPACITY_EXCEEDED",
+                "Too Many Requests",
+                "Execution engine worker pool is currently saturated. Please retry shortly.",
+                path,
+                List.of("Maximum concurrent worker threads and task queue capacity reached")
+        );
+        return Mono.just(ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(errorResponse));
     }
 
     @ExceptionHandler(Exception.class)

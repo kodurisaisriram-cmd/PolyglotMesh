@@ -109,4 +109,160 @@ class ReactiveExecutionServiceTest {
                 })
                 .verifyComplete();
     }
+
+    @Test
+    @DisplayName("Execute Python syntax error returns structured error with line number")
+    void testExecutePythonSyntaxError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "def bad_syntax(:", 5000L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("python", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertNotNull(response.getError());
+                    assertTrue(response.getError().contains("SyntaxError: invalid syntax"),
+                            "Expected syntax error message: " + response.getError());
+                    assertTrue(response.getExecutionTimeMs() >= 0);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Execute Python runtime error returns clean guest error without host stack trace")
+    void testExecutePythonRuntimeError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "print(1 / 0)", 5000L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("python", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertNotNull(response.getError());
+                    assertTrue(response.getError().contains("ZeroDivisionError: division by zero"),
+                            "Expected ZeroDivisionError: " + response.getError());
+                    // Verify no Java host exception leaked
+                    assertTrue(!response.getError().contains("org.graalvm.polyglot"),
+                            "Host stack trace leaked in error: " + response.getError());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Execute Python infinite loop is terminated by timeout watchdog")
+    void testExecutePythonInfiniteLoopTimeout() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "while True:\n    pass", 500L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("python", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertEquals("Execution timed out after 500 ms", response.getError());
+                    assertTrue(response.getExecutionTimeMs() >= 450,
+                            "Execution time should reflect timeout: " + response.getExecutionTimeMs());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Execute JavaScript syntax error returns structured syntax error")
+    void testExecuteJavaScriptSyntaxError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "function bad( {", 5000L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("javascript", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertNotNull(response.getError());
+                    assertTrue(response.getError().contains("SyntaxError"),
+                            "Expected SyntaxError: " + response.getError());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Execute JavaScript runtime error returns clean TypeError without host stack trace")
+    void testExecuteJavaScriptRuntimeError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "null.doSomething();", 5000L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("javascript", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertNotNull(response.getError());
+                    assertTrue(response.getError().contains("TypeError"),
+                            "Expected TypeError: " + response.getError());
+                    assertTrue(!response.getError().contains("org.graalvm.polyglot"),
+                            "Host stack trace leaked in error: " + response.getError());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Execute JavaScript infinite loop is terminated by timeout watchdog")
+    void testExecuteJavaScriptInfiniteLoopTimeout() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "while(true) {}", 500L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .assertNext(response -> {
+                    assertTrue(!response.isSuccess());
+                    assertEquals("javascript", response.getLanguage());
+                    assertEquals("", response.getOutput());
+                    assertEquals("Execution timed out after 500 ms", response.getError());
+                    assertTrue(response.getExecutionTimeMs() >= 450,
+                            "Execution time should reflect timeout: " + response.getExecutionTimeMs());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    @DisplayName("Verify formatErrorMessage translates timeouts and strips engine internals")
+    void testFormatErrorMessageTranslations() {
+        // Timeout translation
+        assertEquals("Execution timed out after 5000 ms",
+                executionService.formatErrorMessage("[TIMEOUT ERROR] Execution exceeded maximum time limit of 5000 ms. Forcefully aborted.", 5000L));
+
+        // Syntax error formatting with line number
+        assertEquals("SyntaxError: invalid syntax (line 1)",
+                executionService.formatErrorMessage("[Syntax Error] SyntaxError: invalid syntax (<string>, line 1)", 5000L));
+
+        // Runtime error formatting
+        assertEquals("ZeroDivisionError: division by zero",
+                executionService.formatErrorMessage("[Runtime Error] ZeroDivisionError: division by zero", 5000L));
+
+        // Security sandbox blocked
+        assertEquals("Access to host filesystem denied",
+                executionService.formatErrorMessage("[SECURITY SANDBOX BLOCKED] Access to host filesystem denied", 5000L));
+
+        // Null / blank fallback
+        assertEquals("Unknown execution error", executionService.formatErrorMessage(null, 5000L));
+        assertEquals("Unknown execution error", executionService.formatErrorMessage("   ", 5000L));
+    }
+
+    @Test
+    @DisplayName("Verify reactive cancellation via StepVerifier does not crash pipeline")
+    void testReactiveCancellation() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "while True:\n    pass", 2000L);
+
+        Mono<ExecutionResponseDto> responseMono = executionService.execute(request);
+
+        StepVerifier.create(responseMono)
+                .thenCancel()
+                .verify();
+    }
 }

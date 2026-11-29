@@ -217,4 +217,171 @@ class ExecutionControllerTest {
                 .jsonPath("$.language").isEqualTo("javascript")
                 .jsonPath("$.output").isEqualTo("Hello from js");
     }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with Python syntax error returns structured error with line number")
+    void testExecutePythonSyntaxErrorReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "def broken_func(:", 5000L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("python")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").value(org.hamcrest.Matchers.containsString("SyntaxError: invalid syntax"))
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with Python runtime error returns clean guest error")
+    void testExecutePythonRuntimeErrorReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "print(1 / 0)", 5000L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("python")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").value(org.hamcrest.Matchers.containsString("ZeroDivisionError: division by zero"))
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with Python infinite loop terminates via timeout watchdog")
+    void testExecutePythonInfiniteLoopTimeoutReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("python", "while True:\n    pass", 500L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("python")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").isEqualTo("Execution timed out after 500 ms")
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with JavaScript syntax error returns structured error")
+    void testExecuteJavaScriptSyntaxErrorReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "function invalid( {", 5000L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("javascript")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").value(org.hamcrest.Matchers.containsString("SyntaxError"))
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with JavaScript runtime error returns clean TypeError")
+    void testExecuteJavaScriptRuntimeErrorReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "null.foo();", 5000L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("javascript")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").value(org.hamcrest.Matchers.containsString("TypeError"))
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/execute with JavaScript infinite loop terminates via timeout watchdog")
+    void testExecuteJavaScriptInfiniteLoopTimeoutReturnsStructuredError() {
+        ExecutionRequestDto request = new ExecutionRequestDto("javascript", "while(true) {}", 500L);
+
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false)
+                .jsonPath("$.language").isEqualTo("javascript")
+                .jsonPath("$.output").isEqualTo("")
+                .jsonPath("$.error").isEqualTo("Execution timed out after 500 ms")
+                .jsonPath("$.executionTimeMs").isNumber();
+    }
+
+    @Test
+    @DisplayName("Verify backend remains healthy and responsive after multiple failed executions")
+    void testBackendRemainsHealthyAfterFailures() {
+        // 1. Submit syntax error
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new ExecutionRequestDto("python", "def fail(:", 5000L))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false);
+
+        // 2. Submit infinite loop timeout
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new ExecutionRequestDto("python", "while True: pass", 500L))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false);
+
+        // 3. Submit runtime error
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new ExecutionRequestDto("javascript", "undefinedVar.test();", 5000L))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(false);
+
+        // 4. Verify health endpoint remains UP
+        webTestClient.get()
+                .uri("/api/v1/health")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("UP");
+
+        // 5. Verify subsequent valid code execution runs successfully
+        webTestClient.post()
+                .uri("/api/v1/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new ExecutionRequestDto("python", "print('Recovered and Operational')", 15000L))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(true)
+                .jsonPath("$.output").isEqualTo("Recovered and Operational");
+    }
 }

@@ -147,6 +147,8 @@ polyglot-webflux/
             │   ├── HealthControllerTest.java # WebTestClient health & actuator tests
             │   ├── LanguageControllerTest.java # WebTestClient language endpoint tests
             │   └── ExecutionControllerTest.java # Validation & status tests
+            ├── exception/
+            │   └── GlobalExceptionHandlerTest.java # Exception handler unit tests
             └── service/
                 ├── LanguageServiceTest.java  # Normalization & alias unit tests
                 └── ReactiveExecutionServiceTest.java # Reactive execution & worker thread verification tests
@@ -380,7 +382,54 @@ The server binds to `http://127.0.0.1:8080`.
 }
 ```
 
-### 6. Validation Error Examples
+### 6. Script Execution Failure & Timeout Examples (Week 2 Day 3)
+When guest code fails inside the GraalVM sandbox (syntax errors, runtime exceptions, infinite loops, or security violations), the HTTP status remains **200 OK** because the sandbox successfully evaluated the request. The failure details are returned structured inside `ExecutionResponseDto`:
+
+- **Infinite Loop / Timeout Enforcement**:
+```json
+{
+  "success": false,
+  "language": "python",
+  "output": "",
+  "error": "Execution timed out after 5000 ms",
+  "executionTimeMs": 5012
+}
+```
+
+- **Syntax Error with Line Number**:
+```json
+{
+  "success": false,
+  "language": "python",
+  "output": "",
+  "error": "SyntaxError: invalid syntax (line 1)",
+  "executionTimeMs": 15
+}
+```
+
+- **Runtime Exception (Without Leaking Host Stack Trace)**:
+```json
+{
+  "success": false,
+  "language": "python",
+  "output": "",
+  "error": "ZeroDivisionError: division by zero",
+  "executionTimeMs": 18
+}
+```
+
+- **JavaScript TypeError**:
+```json
+{
+  "success": false,
+  "language": "javascript",
+  "output": "",
+  "error": "TypeError: Cannot read property 'foo' of null",
+  "executionTimeMs": 22
+}
+```
+
+### 7. API Error & Validation Examples (GlobalExceptionHandler)
 - **Request with Unsupported Language (`ruby` or `java`)**:
   - Status: `400 Bad Request`
   - Body:

@@ -29,6 +29,7 @@ public class ReactiveExecutionService implements ExecutionService {
 
     private final PolyglotExecutionService engine;
     private final LanguageService languageService;
+    private final PolyglotEngineProperties properties;
     private final Scheduler executionScheduler;
 
     public ReactiveExecutionService(PolyglotExecutionService engine,
@@ -36,6 +37,7 @@ public class ReactiveExecutionService implements ExecutionService {
                                     PolyglotEngineProperties properties) {
         this.engine = engine;
         this.languageService = languageService;
+        this.properties = properties;
         this.executionScheduler = Schedulers.newBoundedElastic(
                 properties.getThreadPoolSize(),
                 properties.getTaskQueueCapacity(),
@@ -55,14 +57,20 @@ public class ReactiveExecutionService implements ExecutionService {
         String canonicalLanguage = languageService.normalize(requestDto.getLanguage());
         String engineLanguageId = languageService.toEngineLanguageId(requestDto.getLanguage());
 
+        long timeoutMs = requestDto.getTimeoutMs() != null
+                ? requestDto.getTimeoutMs()
+                : properties.getDefaultTimeoutMs();
+
         ExecutionRequest engineRequest = new ExecutionRequest(
                 engineLanguageId,
                 requestDto.getCode(),
-                requestDto.getTimeoutMs()
+                timeoutMs
         );
 
+        long startTime = System.currentTimeMillis();
+
         log.info("Submitting execution for language '{}' (engineId: '{}', timeout: {} ms) to dedicated scheduler",
-                canonicalLanguage, engineLanguageId, requestDto.getTimeoutMs());
+                canonicalLanguage, engineLanguageId, timeoutMs);
 
         return Mono.fromCallable(() -> {
                     log.debug("Executing script on worker thread [{}]", Thread.currentThread().getName());
@@ -72,14 +80,92 @@ public class ReactiveExecutionService implements ExecutionService {
                 .map(response -> {
                     log.debug("Execution completed: success={}, time={} ms on thread [{}]",
                             response.isSuccess(), response.getExecutionTimeMs(), Thread.currentThread().getName());
+
+                    String output = response.getOutput() != null ? response.getOutput() : "";
+                    String formattedError = response.isSuccess()
+                            ? null
+                            : formatErrorMessage(response.getError(), timeoutMs);
+
                     return new ExecutionResponseDto(
                             response.isSuccess(),
                             canonicalLanguage,
-                            response.getOutput(),
-                            response.getError(),
+                            output,
+                            formattedError,
                             response.getExecutionTimeMs()
                     );
+                })
+                .doOnCancel(() -> log.warn("Execution request for language '{}' was cancelled by downstream subscriber", canonicalLanguage))
+                .onErrorResume(ex -> {
+                    long elapsed = System.currentTimeMillis() - startTime;
+                    log.error("Execution failed unexpectedly on worker thread: {}", ex.getMessage(), ex);
+                    return Mono.just(new ExecutionResponseDto(
+                            false,
+                            canonicalLanguage,
+                            "",
+                            "Execution error: " + ex.getMessage(),
+                            elapsed
+                    ));
                 });
+    }
+
+    /**
+     * Translates raw engine and polyglot exception messages into structured, client-friendly error strings.
+     * Strips internal GraalVM source locations, removes host Java stack traces, and standardizes timeout messages.
+     *
+     * @param rawError  raw error string from PolyglotExecutionService
+     * @param timeoutMs configured timeout duration in milliseconds
+     * @return clean, user-friendly error message
+     */
+    public String formatErrorMessage(String rawError, long timeoutMs) {
+        if (rawError == null || rawError.isBlank()) {
+            return "Unknown execution error";
+        }
+
+        String trimmed = rawError.trim();
+
+        // 1. Timeout error translation
+        if (trimmed.contains("[TIMEOUT ERROR]") || trimmed.contains("time limit") || trimmed.contains("Forcefully aborted")) {
+            return String.format("Execution timed out after %d ms", timeoutMs);
+        }
+
+        // 2. Syntax error formatting (e.g. "[Syntax Error] SyntaxError: invalid syntax (<string>, line 1)" -> "SyntaxError: invalid syntax (line 1)")
+        if (trimmed.startsWith("[Syntax Error] ")) {
+            String msg = trimmed.substring("[Syntax Error] ".length()).trim();
+            return cleanSourceLocations(msg);
+        }
+
+        // 3. Runtime error formatting (e.g. "[Runtime Error] ZeroDivisionError: division by zero" -> "ZeroDivisionError: division by zero")
+        if (trimmed.startsWith("[Runtime Error] ")) {
+            String msg = trimmed.substring("[Runtime Error] ".length()).trim();
+            return cleanSourceLocations(msg);
+        }
+
+        // 4. Security sandbox block formatting
+        if (trimmed.startsWith("[SECURITY SANDBOX BLOCKED] ")) {
+            return trimmed.substring("[SECURITY SANDBOX BLOCKED] ".length()).trim();
+        }
+
+        // 5. General execution error formatting
+        if (trimmed.startsWith("[Execution Error] ")) {
+            return cleanSourceLocations(trimmed.substring("[Execution Error] ".length()).trim());
+        }
+
+        if (trimmed.startsWith("[Internal Error] ")) {
+            return cleanSourceLocations(trimmed.substring("[Internal Error] ".length()).trim());
+        }
+
+        return cleanSourceLocations(trimmed);
+    }
+
+    private String cleanSourceLocations(String message) {
+        if (message == null) {
+            return "";
+        }
+        return message
+                .replace(" (<string>, line ", " (line ")
+                .replace(" (<string>:", " (line ")
+                .replace("<string>:", "")
+                .trim();
     }
 
     @PreDestroy
