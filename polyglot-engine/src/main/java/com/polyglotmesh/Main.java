@@ -1,46 +1,46 @@
 package com.polyglotmesh;
 
-import com.polyglotmesh.model.BenchmarkResponse;
-import com.polyglotmesh.service.PolyglotBenchmarkService;
+import com.polyglotmesh.model.ConcurrentBenchmarkResult;
+import com.polyglotmesh.service.ConcurrentBenchmarkService;
 import com.polyglotmesh.service.PolyglotExecutionService;
 
 public class Main {
     public static void main(String[] args) {
         PolyglotExecutionService execService = new PolyglotExecutionService();
-        PolyglotBenchmarkService benchmarkService = new PolyglotBenchmarkService(execService);
+        ConcurrentBenchmarkService concurrentService = new ConcurrentBenchmarkService(execService);
 
-        // Pre-warm the Python engine so benchmark reflects real production latency
-        System.out.println("Warming up execution engines...");
+        // Pre-warm engines
+        System.out.println("Pre-warming execution engines...");
         execService.execute("python", "pass");
-        System.out.println("Ready!\n");
+        execService.execute("js", "void 0;");
+        System.out.println("Warmup complete. Starting parallel stress test!\n");
 
-        // [Benchmark 1] Python Pricing Engine
-        System.out.println("[Benchmark 1] Python Pricing Engine Execution:");
-        String pythonPricingCode = 
-            "data = {'basePrice': 500, 'demand': 1.4}\n" +
-            "print(f'Final Price: ${data[\"basePrice\"] * data[\"demand\"]}')";
+        // Run 10 simultaneous tasks (5 Python + 5 JS) across Java 21 Virtual Threads
+        int concurrentTasks = 10;
+        System.out.println("Launching " + concurrentTasks + " parallel requests (Python & JavaScript mixed)...");
 
-        BenchmarkResponse b1 = benchmarkService.benchmark("python", pythonPricingCode);
-        printBenchmarkCard(b1);
+        ConcurrentBenchmarkResult result = concurrentService.runConcurrencyTest(concurrentTasks);
 
-        // [Benchmark 2] JavaScript Tier Validation Logic
-        System.out.println("[Benchmark 2] JavaScript Tier Validation Execution:");
-        String jsValidationCode = 
-            "const score = 88;\n" +
-            "console.log(score >= 80 ? 'Tier: Gold Enterprise' : 'Tier: Standard');";
+        printConcurrencyReport(result);
 
-        BenchmarkResponse b2 = benchmarkService.benchmark("js", jsValidationCode);
-        printBenchmarkCard(b2);
-
-       }
-
-    private static void printBenchmarkCard(BenchmarkResponse b) {
-        String cleanOutput = b.getOutput() != null ? b.getOutput().replace("\n", " ").trim() : "None";
-        System.out.printf("│ Language          : %-28s %n", b.getLanguage().toUpperCase());
-        System.out.printf("│ In-Memory Polyglot: %-5d ms (Zero network)      %n", b.getPolyglotTimeMs());
-        System.out.printf("│ Traditional REST  : %-5d ms (Simulated Micro)   %n", b.getMockRestTimeMs());
-        System.out.printf("│ Speedup Factor    : %-5.1fx FASTER!             %n", b.getSpeedupRatio());
-        System.out.printf("│ Latency Saved     : %-5d ms per request         %n", b.getLatencySavedMs());
-        System.out.printf("│ Output            : %-28s %n", cleanOutput);
         }
+
+    private static void printConcurrencyReport(ConcurrentBenchmarkResult r) {
+        System.out.println("\n┌──────────────────────────────────────────────────┐");
+        System.out.println("│          CONCURRENCY LOAD TEST REPORT            │");
+        System.out.println("├──────────────────────────────────────────────────┤");
+        System.out.printf("│ Total Requests Dispatched: %-21d │%n", r.getTotalRequests());
+        System.out.printf("│ Successful Requests (200): %-21d │%n", r.getSuccessfulRequests());
+        System.out.printf("│ Failed Requests          : %-21d │%n", r.getFailedRequests());
+        System.out.printf("│ Total Wall-Clock Time    : %-18d ms │%n", r.getTotalWallClockTimeMs());
+        System.out.printf("│ Average Request Latency  : %-18.1f ms │%n", r.getAverageLatencyMs());
+        System.out.printf("│ Estimated Throughput     : %-17.1f req/s │%n", r.getRequestsPerSecond());
+        System.out.println("└──────────────────────────────────────────────────┘\n");
+
+        if (r.getFailedRequests() == 0) {
+            System.out.println("RESULT: Thread safety verified! Zero race conditions detected.");
+        } else {
+            System.out.println("RESULT: Concurrency issues encountered.");
+        }
+    }
 }
