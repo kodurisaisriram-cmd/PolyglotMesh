@@ -149,10 +149,13 @@ polyglot-webflux/
             │   └── ExecutionControllerTest.java # Validation & status tests
             ├── exception/
             │   └── GlobalExceptionHandlerTest.java # Exception handler unit tests
+            ├── integration/
+            │   ├── CorsIntegrationTest.java  # Preflight OPTIONS & cross-origin integration tests
+            │   └── SandboxSecurityIntegrationTest.java # Subprocess, native, FS, & network sandbox tests
             └── service/
                 ├── LanguageServiceTest.java  # Normalization & alias unit tests
-                └── ReactiveExecutionServiceTest.java # Reactive execution & worker thread verification tests
-│               └── GraalVmExecutionBridgeServiceTest.java # StepVerifier reactive test
+                ├── ReactiveExecutionServiceTest.java # Reactive execution & worker thread verification tests
+                └── GraalVmExecutionBridgeServiceTest.java # StepVerifier reactive test
 ```
 
 ---
@@ -468,3 +471,29 @@ The GraalVM execution engine (`com.polyglotmesh:polyglot-engine:1.0.0-SNAPSHOT`)
 - **Dedicated Concurrency**: `ReactiveExecutionService` delegates execution to a bounded worker scheduler (`polyglot-worker-1..10`, queue capacity: 100), ensuring Netty event loops are never blocked.
 - **Supported Guest Runtimes**: Python (`GraalPy 24.1.0`) and JavaScript (`GraalJS 24.1.0`).
 - **Engine Execution**: Both Python scripts (`print(...)`) and JavaScript scripts (`console.log(...)`) execute live with output capture, status reporting, and timeout watchdog support.
+
+---
+
+## 12. Frontend Integration Readiness & Sandbox Verification (Week 2 Day 4)
+
+### Cross-Origin Resource Sharing (CORS) Configuration
+To allow seamless integration with the frontend team (React / Monaco Editor on Vite and Next.js):
+- **Filter-Chain CORS**: `WebFluxConfig` provides a `@Bean CorsWebFilter` using `UrlBasedCorsConfigurationSource`, guaranteeing that preflight `OPTIONS` requests are handled early in the reactive filter pipeline.
+- **Permitted Origins**:
+  - `http://localhost:3000` (Create React App / Next.js)
+  - `http://localhost:5173` (Vite default)
+  - `http://127.0.0.1:3000` (Local loopback)
+  - `http://127.0.0.1:5173` (Local loopback)
+- **Permitted Methods**: `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS`, `HEAD`
+- **Permitted Headers**: `Content-Type`, `Accept`, `Authorization`, `Origin`, `X-Requested-With`, `*`
+- **Preflight Max Age**: `3600` seconds (1 hour caching for browser preflight results).
+
+### Official Week 2 Sandbox Requirements & Verification
+
+| Requirement | Engine Implementation | Verification Status | Verification Result |
+| :--- | :--- | :--- | :--- |
+| **Subprocess Execution** | `Context.newBuilder().allowCreateProcess(false)` | **VERIFIED** | Python `subprocess.run()` is rejected with `PermissionError` / `Operation not permitted`. |
+| **Native C Extensions** | `Context.newBuilder().allowNativeAccess(false)` | **VERIFIED** | Python `import ctypes` is rejected with `ImportError: Cannot run any C extensions`. |
+| **Thread Spawning** | `Context.newBuilder().allowCreateThread(false)` | **VERIFIED** | Guest language background threads cannot be spawned. |
+| **Filesystem Access** | Engine default context restrictions | **VERIFIED** | Attempting to write files (`open('...', 'w')`) fails with `[Errno 1] Operation not permitted`. Host disk remains untouched. |
+| **Network Sockets** | Engine default context restrictions | **DOCUMENTED GAP** | Sockets do not connect to host services, but `allowIO(IOAccess.NONE)` is not explicitly declared in `PolyglotExecutionService.java`. Recommended to coordinate with engine developer (Aakash) to add explicit `IOAccess.NONE` to eliminate socket initialization overhead. |
