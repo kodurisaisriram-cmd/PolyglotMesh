@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.Map;
+
 /**
  * Data Transfer Object representing an incoming code execution request.
  * Compatible with com.polyglotmesh.model.ExecutionRequest from polyglot-engine.
@@ -27,6 +29,12 @@ public class ExecutionRequestDto {
     @Max(value = 30000, message = "Timeout cannot exceed 30000 ms (30 seconds)")
     private Long timeoutMs = 10000L; // Default 10 seconds timeout
 
+    /**
+     * Optional key-value bindings exposed in guest code as 'contextData'
+     * via GraalVM in-memory host access.
+     */
+    private Map<String, Object> contextData;
+
     public ExecutionRequestDto() {
     }
 
@@ -40,6 +48,13 @@ public class ExecutionRequestDto {
         this.language = language;
         this.code = code;
         this.timeoutMs = (timeoutMs != null) ? timeoutMs : 10000L;
+    }
+
+    public ExecutionRequestDto(String language, String code, Long timeoutMs, Map<String, Object> contextData) {
+        this.language = language;
+        this.code = code;
+        this.timeoutMs = (timeoutMs != null) ? timeoutMs : 10000L;
+        this.contextData = contextData;
     }
 
     public String getLanguage() {
@@ -64,6 +79,14 @@ public class ExecutionRequestDto {
 
     public void setTimeoutMs(Long timeoutMs) {
         this.timeoutMs = (timeoutMs != null) ? timeoutMs : 10000L;
+    }
+
+    public Map<String, Object> getContextData() {
+        return contextData;
+    }
+
+    public void setContextData(Map<String, Object> contextData) {
+        this.contextData = contextData;
     }
 
     /**

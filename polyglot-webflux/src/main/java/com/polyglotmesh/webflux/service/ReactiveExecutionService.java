@@ -15,6 +15,8 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.Map;
+
 /**
  * Reactive service integrating the GraalVM polyglot engine into Spring Boot WebFlux.
  *
@@ -54,27 +56,39 @@ public class ReactiveExecutionService implements ExecutionService {
 
     @Override
     public Mono<ExecutionResponseDto> execute(ExecutionRequestDto requestDto) {
-        String canonicalLanguage = languageService.normalize(requestDto.getLanguage());
-        String engineLanguageId = languageService.toEngineLanguageId(requestDto.getLanguage());
-
         long timeoutMs = requestDto.getTimeoutMs() != null
                 ? requestDto.getTimeoutMs()
                 : properties.getDefaultTimeoutMs();
-
-        ExecutionRequest engineRequest = new ExecutionRequest(
-                engineLanguageId,
+        return executeInternal(
+                requestDto.getLanguage(),
                 requestDto.getCode(),
+                requestDto.getContextData(),
                 timeoutMs
         );
+    }
 
+    @Override
+    public Mono<ExecutionResponseDto> executeWithData(String language, String code,
+                                                        Map<String, Object> dataBindings, long timeoutMs) {
+        long effectiveTimeout = timeoutMs > 0 ? timeoutMs : properties.getDefaultTimeoutMs();
+        return executeInternal(language, code, dataBindings, effectiveTimeout);
+    }
+
+    private Mono<ExecutionResponseDto> executeInternal(String language, String code,
+                                                       Map<String, Object> dataBindings, long timeoutMs) {
+        String canonicalLanguage = languageService.normalize(language);
+        String engineLanguageId = languageService.toEngineLanguageId(language);
         long startTime = System.currentTimeMillis();
 
-        log.info("Submitting execution for language '{}' (engineId: '{}', timeout: {} ms) to dedicated scheduler",
-                canonicalLanguage, engineLanguageId, timeoutMs);
+        log.info("Submitting execution for language '{}' (engineId: '{}', timeout: {} ms, hasContextData: {}) to dedicated scheduler",
+                canonicalLanguage, engineLanguageId, timeoutMs, dataBindings != null);
 
         return Mono.fromCallable(() -> {
                     log.debug("Executing script on worker thread [{}]", Thread.currentThread().getName());
-                    return engine.execute(engineRequest);
+                    if (dataBindings != null) {
+                        return engine.executeWithData(engineLanguageId, code, dataBindings, timeoutMs);
+                    }
+                    return engine.execute(new ExecutionRequest(engineLanguageId, code, timeoutMs));
                 })
                 .subscribeOn(executionScheduler)
                 .map(response -> {
@@ -91,7 +105,8 @@ public class ReactiveExecutionService implements ExecutionService {
                             canonicalLanguage,
                             output,
                             formattedError,
-                            response.getExecutionTimeMs()
+                            response.getExecutionTimeMs(),
+                            dataBindings
                     );
                 })
                 .doOnCancel(() -> log.warn("Execution request for language '{}' was cancelled by downstream subscriber", canonicalLanguage))
@@ -103,7 +118,8 @@ public class ReactiveExecutionService implements ExecutionService {
                             canonicalLanguage,
                             "",
                             "Execution error: " + ex.getMessage(),
-                            elapsed
+                            elapsed,
+                            dataBindings
                     ));
                 });
     }

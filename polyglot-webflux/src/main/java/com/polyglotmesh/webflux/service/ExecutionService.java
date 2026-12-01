@@ -4,6 +4,8 @@ import com.polyglotmesh.webflux.dto.ExecutionRequestDto;
 import com.polyglotmesh.webflux.dto.ExecutionResponseDto;
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
+
 /**
  * Service contract for reactive code execution across supported polyglot runtimes.
  */
@@ -23,4 +25,20 @@ public interface ExecutionService {
      * @return true if engine is available on the classpath, false otherwise
      */
     boolean isEngineAvailable();
+
+    /**
+     * Executes the given code snippet with zero-serialization in-memory Java Map bindings
+     * exposed to the guest runtime as 'contextData'.
+     *
+     * @param language     supported language name or alias
+     * @param code         guest script code
+     * @param dataBindings mutable Java Map passed directly by reference to the guest context
+     * @param timeoutMs    execution timeout in milliseconds
+     * @return Mono emitting ExecutionResponseDto upon completion
+     */
+    default Mono<ExecutionResponseDto> executeWithData(String language, String code,
+                                                        Map<String, Object> dataBindings, long timeoutMs) {
+        ExecutionRequestDto dto = new ExecutionRequestDto(language, code, timeoutMs, dataBindings);
+        return execute(dto);
+    }
 }

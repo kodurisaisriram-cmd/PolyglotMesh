@@ -110,6 +110,8 @@ This isolates CPU-intensive GraalVM context compilation and evaluation to dedica
 polyglot-webflux/
 ├── pom.xml                                   # Maven build descriptor (Spring Boot 3.5.6)
 ├── README.md                                 # Module technical documentation
+├── postman/
+│   └── PolyglotMesh-WebFlux-API.postman_collection.json # Postman v2.1 test collection
 └── src/
     ├── main/
     │   ├── java/com/polyglotmesh/webflux/
@@ -151,6 +153,7 @@ polyglot-webflux/
             │   └── GlobalExceptionHandlerTest.java # Exception handler unit tests
             ├── integration/
             │   ├── CorsIntegrationTest.java  # Preflight OPTIONS & cross-origin integration tests
+            │   ├── JavaPythonInteropIntegrationTest.java # Zero-serialization HashMap interop tests
             │   └── SandboxSecurityIntegrationTest.java # Subprocess, native, FS, & network sandbox tests
             └── service/
                 ├── LanguageServiceTest.java  # Normalization & alias unit tests
@@ -497,3 +500,38 @@ To allow seamless integration with the frontend team (React / Monaco Editor on V
 | **Thread Spawning** | `Context.newBuilder().allowCreateThread(false)` | **VERIFIED** | Guest language background threads cannot be spawned. |
 | **Filesystem Access** | Engine default context restrictions | **VERIFIED** | Attempting to write files (`open('...', 'w')`) fails with `[Errno 1] Operation not permitted`. Host disk remains untouched. |
 | **Network Sockets** | Engine default context restrictions | **DOCUMENTED GAP** | Sockets do not connect to host services, but `allowIO(IOAccess.NONE)` is not explicitly declared in `PolyglotExecutionService.java`. Recommended to coordinate with engine developer (Aakash) to add explicit `IOAccess.NONE` to eliminate socket initialization overhead. |
+
+---
+
+## 13. Java-Python Interoperability, Postman Collection & Mid-Assessment Guide (Week 2 Day 5)
+
+### Java-Python Zero-Serialization `HashMap` Interoperability
+The `polyglot-engine` (`PolyglotExecutionService.executeWithData`) exposes `executeWithData(language, code, dataBindings, timeoutMs)` using GraalVM `.allowHostAccess(HostAccess.ALL)` and binding the live Java `Map<String, Object>` directly into the Python guest scope as `contextData`.
+
+In `polyglot-webflux`:
+1. **`ReactiveExecutionService.executeWithData(...)`**: Passes a Java `HashMap<String, Object>` reference directly into `engine.executeWithData(...)` on the bounded `polyglot-worker-*` scheduler. Python reads and mutates the exact Java `HashMap` in JVM heap memory without any intermediate JSON serialization step.
+2. **Optional `contextData` API Support (`POST /api/v1/execute`)**: `ExecutionRequestDto` accepts an optional `contextData` map. When omitted, `ExecutionResponseDto` omits `contextData` via `@JsonInclude(Include.NON_NULL)` to keep the standard response contract unchanged. When provided, `ReactiveExecutionService` passes the map to `executeWithData` and returns the mutated map in `contextData`.
+
+Verified by [JavaPythonInteropIntegrationTest.java](src/test/java/com/polyglotmesh/webflux/integration/JavaPythonInteropIntegrationTest.java) (`assertSame(pricingContext, response.getContextData())`).
+
+### Frontend Team Coordination Note
+During cross-branch inspection of `origin/develop` (`polyglotmesh-frontend/src/App.jsx`), the frontend currently posts to `http://localhost:8080/api/execute` with language `'js'` / `'python'`.
+- While language alias `'js'` is already normalized cleanly by `LanguageService`, the frontend `fetch` URL must be aligned to **`http://127.0.0.1:8080/api/v1/execute`** (or `http://localhost:8080/api/v1/execute`) and can optionally retrieve limits/Monaco IDs from `GET /api/v1/languages`.
+
+### Postman Collection
+Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-WebFlux-API.postman_collection.json) into **Postman**:
+- Default variable: `baseUrl = http://127.0.0.1:8080`
+- Includes automated Postman test scripts (`pm.test(...)`) across 5 folders:
+  1. Health & Engine Status (`/api/v1/health`, `/actuator/health`, `/api/v1/execute/status`)
+  2. Languages & Limits (`/api/v1/languages`)
+  3. Live Code Execution (Python, `py`, JavaScript, `js`)
+  4. Mid-Assessment Demonstrations (`contextData` HashMap Interop, Python/JS Infinite Loop Timeouts, Syntax Error, Runtime `ZeroDivisionError`, Sandbox Filesystem Block)
+  5. API Validation & Error Handling (`400 Bad Request` cases)
+
+### Mid-Assessment Live Demonstration Steps
+1. **Start Backend**: Run `mvn spring-boot:run` in `polyglot-webflux/` (server binds to `127.0.0.1:8080`).
+2. **Verify Health & Engine Link**: `GET /api/v1/health`, `GET /api/v1/execute/status` (`integrationState: "INTEGRATED"`), `GET /api/v1/languages`.
+3. **Demonstrate Python & JS Execution**: `POST /api/v1/execute` with `python` and `javascript`.
+4. **Demonstrate Java `HashMap` <-> Python Interop**: Run `JavaPythonInteropIntegrationTest` (`mvn test -Dtest=JavaPythonInteropIntegrationTest`) and `Demo 1` in Postman.
+5. **Demonstrate Infinite-Loop Watchdog**: Run `Demo 2` / `Demo 3` (`while True: pass` with `timeoutMs: 1000`) -> forcefully aborted cleanly (`Execution timed out after 1000 ms`), followed by `GET /api/v1/health` showing backend remains responsive (`UP`).
+6. **Demonstrate Error & Sandbox Handling**: Run `Demo 4` (`SyntaxError`), `Demo 5` (`ZeroDivisionError`), `Demo 6` (filesystem write blocked with `[Errno 1] Operation not permitted`), and invalid requests (`400 Bad Request` with `VALIDATION_FAILED` / `MALFORMED_REQUEST`).
