@@ -35,7 +35,6 @@
             <scope>runtime</scope>
         </dependency>
     </dependencies>
-
     <build>
         <plugins>
             <plugin>
@@ -47,7 +46,6 @@
                     <target>21</target>
                 </configuration>
             </plugin>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
@@ -60,7 +58,6 @@
                     </archive>
                 </configuration>
             </plugin>
-
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
@@ -113,6 +110,7 @@
                             <imageName>polyglot-engine</imageName>
                             <mainClass>${main.class}</mainClass>
                             <buildArgs>
+
                                 <buildArg>-Ob</buildArg>
                                 <buildArg>--parallelism=2</buildArg>
                                 <buildArg>-J-Xmx4g</buildArg>
