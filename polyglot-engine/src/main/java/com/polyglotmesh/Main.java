@@ -1,46 +1,38 @@
 package com.polyglotmesh;
 
-import com.polyglotmesh.model.ConcurrentBenchmarkResult;
-import com.polyglotmesh.service.ConcurrentBenchmarkService;
+import com.polyglotmesh.model.ExecutionRequest;
+import com.polyglotmesh.model.ExecutionResponse;
 import com.polyglotmesh.service.PolyglotExecutionService;
 
 public class Main {
     public static void main(String[] args) {
-        PolyglotExecutionService execService = new PolyglotExecutionService();
-        ConcurrentBenchmarkService concurrentService = new ConcurrentBenchmarkService(execService);
+        long appStart = System.currentTimeMillis();
 
-        // Pre-warm engines
-        System.out.println("Pre-warming execution engines...");
-        execService.execute("python", "pass");
-        execService.execute("js", "void 0;");
-        System.out.println("Warmup complete. Starting parallel stress test!\n");
+        System.out.println("=================================================");
+        System.out.println("   PolyglotMesh - Native AOT Verification Run    ");
+        System.out.println("=================================================");
 
-        // Run 10 simultaneous tasks (5 Python + 5 JS) across Java 21 Virtual Threads
-        int concurrentTasks = 10;
-        System.out.println("Launching " + concurrentTasks + " parallel requests (Python & JavaScript mixed)...");
+        PolyglotExecutionService service = new PolyglotExecutionService();
+        long initDone = System.currentTimeMillis();
+        System.out.println("Engine Init Time : " + (initDone - appStart) + " ms");
 
-        ConcurrentBenchmarkResult result = concurrentService.runConcurrencyTest(concurrentTasks);
+        // 1. JavaScript quick test
+        ExecutionResponse jsRes = service.execute(
+            new ExecutionRequest("js", "console.log('JS Ready inside PolyglotMesh!');", 15000)
+        );
+        System.out.println("[JS]     Success=" + jsRes.isSuccess() + " | Time=" + jsRes.getExecutionTimeMs() + "ms | Output=" + jsRes.getOutput()
+                + (jsRes.getError() != null ? " | Error=" + jsRes.getError() : ""));
 
-        printConcurrencyReport(result);
+        // 2. Python quick test (30s timeout to allow tracing agent cold-start)
+        ExecutionResponse pyRes = service.execute(
+            new ExecutionRequest("python", "print('Python Ready inside PolyglotMesh!')", 30000)
+        );
+        System.out.println("[Python] Success=" + pyRes.isSuccess() + " | Time=" + pyRes.getExecutionTimeMs() + "ms | Output=" + pyRes.getOutput()
+                + (pyRes.getError() != null ? " | Error=" + pyRes.getError() : ""));
 
-        }
+        System.out.println("Total Run Time   : " + (System.currentTimeMillis() - appStart) + " ms");
+        System.out.println("=================================================");
 
-    private static void printConcurrencyReport(ConcurrentBenchmarkResult r) {
-        System.out.println("\n┌──────────────────────────────────────────────────┐");
-        System.out.println("│          CONCURRENCY LOAD TEST REPORT            │");
-        System.out.println("├──────────────────────────────────────────────────┤");
-        System.out.printf("│ Total Requests Dispatched: %-21d │%n", r.getTotalRequests());
-        System.out.printf("│ Successful Requests (200): %-21d │%n", r.getSuccessfulRequests());
-        System.out.printf("│ Failed Requests          : %-21d │%n", r.getFailedRequests());
-        System.out.printf("│ Total Wall-Clock Time    : %-18d ms │%n", r.getTotalWallClockTimeMs());
-        System.out.printf("│ Average Request Latency  : %-18.1f ms │%n", r.getAverageLatencyMs());
-        System.out.printf("│ Estimated Throughput     : %-17.1f req/s │%n", r.getRequestsPerSecond());
-        System.out.println("└──────────────────────────────────────────────────┘\n");
-
-        if (r.getFailedRequests() == 0) {
-            System.out.println("RESULT: Thread safety verified! Zero race conditions detected.");
-        } else {
-            System.out.println("RESULT: Concurrency issues encountered.");
-        }
+        System.exit(0);
     }
 }

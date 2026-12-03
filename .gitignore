@@ -155,3 +155,25 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+# Maven & Java Build Artifacts
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.exe
+*.pdb
+*.obj
+
+# Node / React Dependencies
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# IDE & OS Files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
