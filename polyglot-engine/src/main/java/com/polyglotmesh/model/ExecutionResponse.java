@@ -1,6 +1,8 @@
+
 package com.polyglotmesh.model;
 
 public class ExecutionResponse {
+
     private boolean success;
     private String language;
     private String output;
@@ -10,12 +12,18 @@ public class ExecutionResponse {
     public ExecutionResponse() {
     }
 
-    public ExecutionResponse(boolean success, String language, String output, String error, long executionTimeMs) {
+    public ExecutionResponse(
+            boolean success,
+            String language,
+            String output,
+            String error,
+            long executionTimeMs) {
+
         this.success = success;
         this.language = language;
         this.output = output;
         this.error = error;
-        this.executionTimeMs = executionTimeMs;
+        this.executionTimeMs = Math.max(0, executionTimeMs);
     }
 
     public boolean isSuccess() {
@@ -55,14 +63,18 @@ public class ExecutionResponse {
     }
 
     public void setExecutionTimeMs(long executionTimeMs) {
-        this.executionTimeMs = executionTimeMs;
+        this.executionTimeMs = Math.max(0, executionTimeMs);
     }
 
     @Override
     public String toString() {
-        return String.format(
-            "ExecutionResponse [success=%s, language=%s, time=%dms, output='%s']",
-            success, language, executionTimeMs, output
-        );
+
+        return "ExecutionResponse{" +
+                "success=" + success +
+                ", language='" + language + '\'' +
+                ", executionTimeMs=" + executionTimeMs +
+                ", output='" + output + '\'' +
+                ", error='" + error + '\'' +
+                '}';
     }
 }

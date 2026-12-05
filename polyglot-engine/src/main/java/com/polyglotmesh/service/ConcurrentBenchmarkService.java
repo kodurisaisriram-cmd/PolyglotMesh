@@ -1,3 +1,4 @@
+
 package com.polyglotmesh.service;
 
 import com.polyglotmesh.model.ConcurrentBenchmarkResult;
@@ -12,63 +13,144 @@ public class ConcurrentBenchmarkService {
 
     private final PolyglotExecutionService executionService;
 
-    public ConcurrentBenchmarkService(PolyglotExecutionService executionService) {
+    public ConcurrentBenchmarkService(
+            PolyglotExecutionService executionService) {
         this.executionService = executionService;
     }
 
     /**
-     * Executes a batch of mixed Python and JavaScript requests concurrently
+     * Executes mixed Python and JavaScript requests concurrently
+     * using Java 21 virtual threads.
      */
     public ConcurrentBenchmarkResult runConcurrencyTest(int numTasks) {
-        // Use Java 21 Virtual Threads (or high-concurrency thread pool)
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-        List<Callable<ExecutionResponse>> tasks = new ArrayList<>();
-
-        for (int i = 1; i <= numTasks; i++) {
-            final int id = i;
-            if (id % 2 == 0) {
-                // Python Task
-                tasks.add(() -> {
-                    String code = "x = " + id + " * 15\nprint(f'Python Task #" + id + " Result: {x}')";
-                    return executionService.execute(new ExecutionRequest("python", code, 10000));
-                });
-            } else {
-                // JavaScript Task
-                tasks.add(() -> {
-                    String code = "const res = " + id + " * 20; console.log('JS Task #" + id + " Result: ' + res);";
-                    return executionService.execute(new ExecutionRequest("js", code, 10000));
-                });
-            }
+        if (numTasks <= 0) {
+            throw new IllegalArgumentException(
+                    "Number of tasks must be greater than zero."
+            );
         }
 
-        long startTime = System.currentTimeMillis();
+        ExecutorService executor =
+                Executors.newVirtualThreadPerTaskExecutor();
+
+        List<Future<ExecutionResponse>> futures = new ArrayList<>();
+
         int successCount = 0;
         int failureCount = 0;
+        int completedCount = 0;
+
         long cumulativeLatencyMs = 0;
 
-        try {
-            // Run all tasks simultaneously in parallel
-            List<Future<ExecutionResponse>> futures = executor.invokeAll(tasks);
+        long startTime = System.nanoTime();
 
-            for (Future<ExecutionResponse> future : futures) {
-                ExecutionResponse res = future.get();
-                cumulativeLatencyMs += res.getExecutionTimeMs();
-                if (res.isSuccess()) {
-                    successCount++;
+        try {
+
+            // Submit all tasks concurrently
+            for (int i = 1; i <= numTasks; i++) {
+
+                final int id = i;
+
+                Callable<ExecutionResponse> task;
+
+                if (id % 2 == 0) {
+
+                    // Python task
+                    String code =
+                            "x = " + id + " * 15\n"
+                                    + "print(f'Python Task #" + id
+                                    + " Result: {x}')";
+
+                    task = () -> executionService.execute(
+                            new ExecutionRequest("python", code, 10000)
+                    );
+
                 } else {
+
+                    // JavaScript task
+                    String code =
+                            "const res = " + id + " * 20; "
+                                    + "console.log('JS Task #" + id
+                                    + " Result: ' + res);";
+
+                    task = () -> executionService.execute(
+                            new ExecutionRequest("js", code, 10000)
+                    );
+                }
+
+                futures.add(executor.submit(task));
+            }
+
+            // Collect results
+            for (Future<ExecutionResponse> future : futures) {
+
+                try {
+
+                    ExecutionResponse response = future.get();
+
+                    completedCount++;
+
+                    if (response == null) {
+                        failureCount++;
+                        continue;
+                    }
+
+                    cumulativeLatencyMs +=
+                            Math.max(0, response.getExecutionTimeMs());
+
+                    if (response.isSuccess()) {
+                        successCount++;
+                    } else {
+                        failureCount++;
+                    }
+
+                } catch (ExecutionException | CancellationException e) {
+
+                    completedCount++;
                     failureCount++;
+
+                    System.err.println(
+                            "Task failed: " + e.getMessage()
+                    );
                 }
             }
-        } catch (Exception e) {
-            System.err.println("Concurrency execution interrupted: " + e.getMessage());
+
+        } catch (InterruptedException e) {
+
+            // Cancel unfinished tasks if interrupted
+            for (Future<ExecutionResponse> future : futures) {
+                future.cancel(true);
+            }
+
+            failureCount += numTasks - completedCount;
+
+            Thread.currentThread().interrupt();
+
+            System.err.println(
+                    "Concurrency test interrupted: " + e.getMessage()
+            );
+
         } finally {
-            executor.shutdown();
+
+            executor.shutdownNow();
         }
 
-        long totalWallClockTimeMs = System.currentTimeMillis() - startTime;
-        double avgLatency = (double) cumulativeLatencyMs / numTasks;
+        long totalWallClockTimeMs =
+                (System.nanoTime() - startTime) / 1_000_000;
 
-        return new ConcurrentBenchmarkResult(numTasks, successCount, failureCount, totalWallClockTimeMs, avgLatency);
+        totalWallClockTimeMs =
+                Math.max(1, totalWallClockTimeMs);
+
+        // Average latency of responses that completed
+        double avgLatency = completedCount > 0
+                ? (double) cumulativeLatencyMs / completedCount
+                : 0.0;
+
+        return new ConcurrentBenchmarkResult(
+                numTasks,
+                successCount,
+                failureCount,
+                totalWallClockTimeMs,
+                avgLatency
+        );
     }
 }
