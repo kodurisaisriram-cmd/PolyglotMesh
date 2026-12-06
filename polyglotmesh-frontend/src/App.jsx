@@ -8,9 +8,9 @@ data = {"basePrice": 100, "demandFactor": 1.5}
 final_price = data["basePrice"] * data["demandFactor"]
 
 print("--- PolyglotMesh Pricing Algorithm ---")
-print(f"Base Price    : $\${data['basePrice']}")
+print(f"Base Price    : \${data['basePrice']}")
 print(f"Demand Factor : {data['demandFactor']}")
-print(f"Final Price   : $\${final_price}")
+print(f"Final Price   : \${final_price}")
 `,
   javascript: `// JavaScript Tier Validation Logic
 const price = 150;
@@ -51,20 +51,29 @@ export default function App() {
     const languagePayload = activeTab === 'javascript' ? 'js' : 'python';
 
     try {
-      const response = await fetch('http://localhost:8080/api/execute', {
+      const response = await fetch('http://localhost:8080/api/v1/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language: languagePayload,
-          code: currentCode
+          code: currentCode,
+          timeoutMs: 20000
         })
       });
 
-      if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status}`);
-      }
+      const result = await response.json().catch(() => null);
 
-      const result = await response.json();
+      if (!response.ok) {
+        const errMsg = result?.details?.length
+          ? `${result.message}: ${result.details.join(', ')}`
+          : (result?.message || `Server returned HTTP ${response.status}`);
+        setConsoleOutput({
+          status: 'error',
+          message: errMsg,
+          timeMs: 0
+        });
+        return;
+      }
 
       if (result.success) {
         setConsoleOutput({
@@ -82,7 +91,7 @@ export default function App() {
     } catch (err) {
       setConsoleOutput({
         status: 'error',
-        message: `[Connection Info] Backend not yet connected at http://localhost:8080\n\nWhen Meemansa runs her Spring Boot backend, this Run button will execute live in your GraalVM engine!`,
+        message: `[Connection Error] Could not connect to WebFlux backend at http://localhost:8080/api/v1/execute\n\nDetails: ${err.message}`,
         timeMs: 0
       });
     } finally {

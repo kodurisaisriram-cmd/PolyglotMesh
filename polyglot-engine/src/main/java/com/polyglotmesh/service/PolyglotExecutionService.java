@@ -58,6 +58,7 @@ public class PolyglotExecutionService {
         try (Context context = Context.newBuilder(langId)
                 .out(capturedOutput)
                 .err(capturedOutput)
+                .allowIO(false)
                 .allowNativeAccess(false)
                 .allowCreateProcess(false)
                 .allowCreateThread(false)
