@@ -1,146 +1,36 @@
-
 package com.polyglotmesh;
 
-import com.polyglotmesh.model.ExecutionResponse;
-import com.polyglotmesh.model.StartupMetrics;
-import com.polyglotmesh.service.PolyglotExecutionService;
-import com.polyglotmesh.service.StartupMetricsService;
+import com.polyglotmesh.model.ProductRecord;
+import com.polyglotmesh.service.MockMongoService;
+
+import java.util.List;
 
 public class Main {
-
     public static void main(String[] args) {
+        MockMongoService mongoService = new MockMongoService();
 
-        long applicationStartTime = System.nanoTime();
+        // Query 1: db.products.find({})
+        System.out.println("[Query 1] db.products.find({}):");
+        printTable(mongoService.findAll());
 
-        System.out.println("========================================");
-        System.out.println("     POLYGLOT MESH - STARTUP REPORT");
-        System.out.println("========================================");
+        // Query 2: db.products.find({ category: "Compute" })
+        System.out.println("[Query 2] db.products.find({ category: 'Compute' }):");
+        printTable(mongoService.findByCategory("Compute"));
 
-        String executionMode = detectExecutionMode();
+        // Query 3: db.products.find({ demand: { $gte: 1.30 } })
+        System.out.println("[Query 3] db.products.find({ demand: { $gte: 1.30 } }):");
+        printTable(mongoService.findHighDemandProducts(1.30));
 
-        System.out.println("Execution Mode : " + executionMode);
-        System.out.println("----------------------------------------");
-
-        long serviceStartTime = System.nanoTime();
-
-        PolyglotExecutionService executionService =
-                new PolyglotExecutionService();
-
-        long serviceInitializationTime =
-                (System.nanoTime() - serviceStartTime) / 1_000_000;
-
-        StartupMetricsService metricsService =
-                new StartupMetricsService(
-                        applicationStartTime,
-                        serviceInitializationTime,
-                        executionMode
-                );
-
-        System.out.println(
-                "Service Initialization: "
-                        + serviceInitializationTime + " ms"
-        );
-
-        // JavaScript execution
-        System.out.println("\n========== JAVASCRIPT TEST ==========");
-
-        String jsCode =
-                "let message = 'Hello from GraalVM JavaScript!';"
-                        + "message;";
-
-        ExecutionResponse jsResponse =
-                executionService.execute(
-                        "javascript",
-                        jsCode,
-                        15000
-                );
-
-        printResult(jsResponse);
-
-        if (jsResponse != null) {
-            metricsService.recordFirstExecution(
-                    jsResponse.getExecutionTimeMs()
-            );
         }
 
-        // Python execution
-        System.out.println("\n========== PYTHON TEST ==========");
-
-        String pythonCode =
-                "message = 'Hello from GraalVM Python!'\n"
-                        + "print(message)";
-
-        ExecutionResponse pythonResponse =
-                executionService.execute(
-                        "python",
-                        pythonCode,
-                        30000
-                );
-
-        printResult(pythonResponse);
-
-        // Startup metrics
-        System.out.println("\n========== STARTUP METRICS ==========");
-
-        StartupMetrics metrics =
-                metricsService.getStartupMetrics();
-
-        System.out.println(
-                "Execution Mode          : "
-                        + metrics.getExecutionMode()
-        );
-
-        System.out.println(
-                "Service Initialization  : "
-                        + metrics.getServiceInitializationTimeMs()
-                        + " ms"
-        );
-
-        System.out.println(
-                "First Execution         : "
-                        + metrics.getFirstExecutionTimeMs()
-                        + " ms"
-        );
-
-        System.out.println(
-                "Total Startup Time      : "
-                        + metrics.getTotalStartupTimeMs()
-                        + " ms"
-        );
-
-        System.out.println("========================================");
-        System.out.println("       EXECUTION COMPLETED");
-        System.out.println("========================================");
-    }
-
-    private static void printResult(ExecutionResponse response) {
-
-        if (response == null) {
-            System.out.println("No response received.");
-            return;
+    private static void printTable(List<ProductRecord> records) {
+        System.out.printf("  %-10s | %-22s | %-10s | %-8s | %-6s | %-5s%n",
+                "ID", "PRODUCT", "CATEGORY", "PRICE", "DEMAND", "SALES");
+        System.out.println("  -------------------------------------------------------------------------");
+        for (ProductRecord p : records) {
+            System.out.printf("  %-10s | %-22s | %-10s | $%-7.2f | %-6.2f | %-5d%n",
+                    p.getId(), p.getProduct(), p.getCategory(), p.getPrice(), p.getDemand(), p.getSales());
         }
-
-        System.out.println("Language : " + response.getLanguage());
-        System.out.println("Success  : " + response.isSuccess());
-
-        if (response.isSuccess()) {
-            System.out.println("Output   : " + response.getOutput());
-        } else {
-            System.out.println("Error    : " + response.getError());
-        }
-
-        System.out.println(
-                "Time     : " + response.getExecutionTimeMs() + " ms"
-        );
-    }
-
-    private static String detectExecutionMode() {
-
-        String nativeImageProperty =
-                System.getProperty("org.graalvm.nativeimage.imagecode");
-
-        return nativeImageProperty != null
-                ? "Native Image"
-                : "JVM";
+        System.out.println();
     }
 }
