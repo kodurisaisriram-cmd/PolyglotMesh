@@ -1,36 +1,61 @@
+
 package com.polyglotmesh;
 
-import com.polyglotmesh.model.ProductRecord;
+import com.polyglotmesh.model.ExecutionResponse;
 import com.polyglotmesh.service.MockMongoService;
-
-import java.util.List;
+import com.polyglotmesh.service.PolyglotExecutionService;
+import com.polyglotmesh.service.ProductDataBindingService;
 
 public class Main {
+
     public static void main(String[] args) {
+
+        // Step 1: Initialize mock MongoDB.
         MockMongoService mongoService = new MockMongoService();
 
-        // Query 1: db.products.find({})
-        System.out.println("[Query 1] db.products.find({}):");
-        printTable(mongoService.findAll());
+        // Step 2: Initialize GraalVM execution service.
+        PolyglotExecutionService executionService =
+                new PolyglotExecutionService();
 
-        // Query 2: db.products.find({ category: "Compute" })
-        System.out.println("[Query 2] db.products.find({ category: 'Compute' }):");
-        printTable(mongoService.findByCategory("Compute"));
+        // Step 3: Initialize data-binding service.
+        ProductDataBindingService bindingService =
+                new ProductDataBindingService(
+                        mongoService,
+                        executionService
+                );
 
-        // Query 3: db.products.find({ demand: { $gte: 1.30 } })
-        System.out.println("[Query 3] db.products.find({ demand: { $gte: 1.30 } }):");
-        printTable(mongoService.findHighDemandProducts(1.30));
+        System.out.println("\n[1] Fetching products from Mock MongoDB...");
+        System.out.println(
+                "Products fetched: " + mongoService.findAll().size()
+        );
 
+        System.out.println("\n[2] Passing Java data to GraalVM Python...");
+        System.out.println("Transfer method: In-memory Java Map");
+        System.out.println("JSON serialization: Not used");
+
+        System.out.println("\n[3] Running Python analytics...\n");
+
+        // Step 4: Execute Python analysis.
+        ExecutionResponse response =
+                bindingService.runDynamicPricingAnalysis();
+
+        // Step 5: Display the result.
+        System.out.println("\n=================================================");
+
+        if (response.isSuccess()) {
+
+            System.out.println("   DATA BINDING EXECUTION SUCCESSFUL");
+            System.out.println("=================================================");
+            System.out.println(response.getOutput());
+
+        } else {
+
+            System.out.println("   DATA BINDING EXECUTION FAILED");
+            System.out.println("=================================================");
+            System.out.println("Error: " + response.getError());
         }
 
-    private static void printTable(List<ProductRecord> records) {
-        System.out.printf("  %-10s | %-22s | %-10s | %-8s | %-6s | %-5s%n",
-                "ID", "PRODUCT", "CATEGORY", "PRICE", "DEMAND", "SALES");
-        System.out.println("  -------------------------------------------------------------------------");
-        for (ProductRecord p : records) {
-            System.out.printf("  %-10s | %-22s | %-10s | $%-7.2f | %-6.2f | %-5d%n",
-                    p.getId(), p.getProduct(), p.getCategory(), p.getPrice(), p.getDemand(), p.getSales());
-        }
-        System.out.println();
+        System.out.println("\nExecution Time: "
+                + response.getExecutionTimeMs() + " ms");
     }
 }
