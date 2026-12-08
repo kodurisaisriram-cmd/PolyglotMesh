@@ -535,3 +535,17 @@ Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-W
 4. **Demonstrate Java `HashMap` <-> Python Interop**: Run `JavaPythonInteropIntegrationTest` (`mvn test -Dtest=JavaPythonInteropIntegrationTest`) and `Demo 1` in Postman.
 5. **Demonstrate Infinite-Loop Watchdog**: Run `Demo 2` / `Demo 3` (`while True: pass` with `timeoutMs: 1000`) -> forcefully aborted cleanly (`Execution timed out after 1000 ms`), followed by `GET /api/v1/health` showing backend remains responsive (`UP`).
 6. **Demonstrate Error & Sandbox Handling**: Run `Demo 4` (`SyntaxError`), `Demo 5` (`ZeroDivisionError`), `Demo 6` (filesystem write blocked with `[Errno 1] Operation not permitted`), and invalid requests (`400 Bad Request` with `VALIDATION_FAILED` / `MALFORMED_REQUEST`).
+
+---
+
+## 14. Week 3 Day 1 — Startup Metrics & Benchmark API Preparation (8 December 2026)
+
+### Startup Metrics API (`GET /api/v1/metrics/startup` and `GET /api/metrics/startup`)
+- Implemented via `StartupMetricsService`, `RuntimeMetricsProvider`, `StartupMetricsResponse`, and `MetricsController`.
+- Clearly separates **one-time startup readiness measurements** (`startupDurationMs` from Spring `ApplicationReadyEvent.getTimeTaken()`, and `processToReadyMs` captured once at readiness) from **live runtime uptime** (`uptimeMs` queried via `ManagementFactory.getRuntimeMXBean().getUptime()` when supported, with safe fallback for restricted native runtimes).
+- Exposes runtime identification (`runtimeMode`: `JVM` / `NATIVE_IMAGE`, `runtimeId`, `jvmName`, `jvmVendor`, `javaVersion`, `ready`, `readyTimestamp`, `timestamp`) without fabricating any timing metrics.
+
+### Benchmark API Preparation & Upstream Blocker (`POST /api/v1/benchmark`, `POST /api/benchmark`, `GET /api/v1/benchmark/status`)
+- **Upstream Integration Blocker:** Inspection of `origin/develop` (`87095e1`) confirms that `BenchmarkResponse`, `PolyglotBenchmarkService`, `ConcurrentBenchmarkResult`, `ConcurrentBenchmarkService`, and `StartupMetricsService` currently exist only on unmerged `origin/feature/backend-graalvm` (`fb66ef7`) and are not yet part of `polyglot-engine` on `develop`.
+- **Non-Duplicating Reactive Bridge:** `EngineConfig` registers `BenchmarkEngineGateway` (`ReflectiveBenchmarkEngineGateway`) and a dedicated bounded scheduler (`polyglotBenchmarkScheduler` using `polyglot-benchmark-worker-*` threads). `ReactiveBenchmarkService` wraps blocking benchmark calls in `Mono.fromCallable(...).subscribeOn(benchmarkScheduler)`.
+- **Current Runtime Behavior:** `GET /api/v1/benchmark/status` accurately reports `"integrationState": "PENDING_MERGE"`, and `POST /api/v1/benchmark` / `POST /api/benchmark` validates inputs (`400 Bad Request` on invalid language/blank code) and returns `503 Service Unavailable` (`ENGINE_UNAVAILABLE`) until `PolyglotBenchmarkService` is merged into `develop` — automatically activating once `polyglot-engine` exposes the class.
