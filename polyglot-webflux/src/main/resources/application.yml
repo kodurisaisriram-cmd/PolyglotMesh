@@ -4,6 +4,9 @@ spring:
   main:
     web-application-type: reactive
     banner-mode: console
+  threads:
+    virtual:
+      enabled: true
 
 server:
   port: 8080
@@ -33,6 +36,11 @@ polyglot:
     max-code-length: 20000
     thread-pool-size: 10
     task-queue-capacity: 100
+    default-concurrency-tasks: 10
+    min-concurrency-tasks: 1
+    max-concurrency-tasks: 50
+    max-concurrent-benchmarks: 2
+    concurrency-task-timeout-ms: 25000
     supported-languages:
       - python
       - javascript

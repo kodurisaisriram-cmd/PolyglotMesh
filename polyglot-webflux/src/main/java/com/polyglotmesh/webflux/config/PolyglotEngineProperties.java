@@ -20,6 +20,11 @@ public class PolyglotEngineProperties {
     public static final int MAX_CODE_LENGTH = 20000;
     public static final int DEFAULT_THREAD_POOL_SIZE = 10;
     public static final int DEFAULT_TASK_QUEUE_CAPACITY = 100;
+    public static final int DEFAULT_CONCURRENCY_TASKS = 10;
+    public static final int MIN_CONCURRENCY_TASKS = 1;
+    public static final int MAX_CONCURRENCY_TASKS = 50;
+    public static final int DEFAULT_MAX_CONCURRENT_BENCHMARKS = 2;
+    public static final long DEFAULT_CONCURRENCY_TASK_TIMEOUT_MS = 25000L;
 
     private long defaultTimeoutMs = DEFAULT_TIMEOUT_MS;
     private long minTimeoutMs = MIN_TIMEOUT_MS;
@@ -27,6 +32,11 @@ public class PolyglotEngineProperties {
     private int maxCodeLength = MAX_CODE_LENGTH;
     private int threadPoolSize = DEFAULT_THREAD_POOL_SIZE;
     private int taskQueueCapacity = DEFAULT_TASK_QUEUE_CAPACITY;
+    private int defaultConcurrencyTasks = DEFAULT_CONCURRENCY_TASKS;
+    private int minConcurrencyTasks = MIN_CONCURRENCY_TASKS;
+    private int maxConcurrencyTasks = MAX_CONCURRENCY_TASKS;
+    private int maxConcurrentBenchmarks = DEFAULT_MAX_CONCURRENT_BENCHMARKS;
+    private long concurrencyTaskTimeoutMs = DEFAULT_CONCURRENCY_TASK_TIMEOUT_MS;
     private List<String> supportedLanguages = new ArrayList<>(List.of("python", "javascript"));
 
     public PolyglotEngineProperties() {
@@ -86,5 +96,45 @@ public class PolyglotEngineProperties {
 
     public void setSupportedLanguages(List<String> supportedLanguages) {
         this.supportedLanguages = supportedLanguages;
+    }
+
+    public int getDefaultConcurrencyTasks() {
+        return defaultConcurrencyTasks;
+    }
+
+    public void setDefaultConcurrencyTasks(int defaultConcurrencyTasks) {
+        this.defaultConcurrencyTasks = defaultConcurrencyTasks;
+    }
+
+    public int getMinConcurrencyTasks() {
+        return minConcurrencyTasks;
+    }
+
+    public void setMinConcurrencyTasks(int minConcurrencyTasks) {
+        this.minConcurrencyTasks = minConcurrencyTasks;
+    }
+
+    public int getMaxConcurrencyTasks() {
+        return maxConcurrencyTasks;
+    }
+
+    public void setMaxConcurrencyTasks(int maxConcurrencyTasks) {
+        this.maxConcurrencyTasks = maxConcurrencyTasks;
+    }
+
+    public int getMaxConcurrentBenchmarks() {
+        return maxConcurrentBenchmarks;
+    }
+
+    public void setMaxConcurrentBenchmarks(int maxConcurrentBenchmarks) {
+        this.maxConcurrentBenchmarks = maxConcurrentBenchmarks;
+    }
+
+    public long getConcurrencyTaskTimeoutMs() {
+        return concurrencyTaskTimeoutMs;
+    }
+
+    public void setConcurrencyTaskTimeoutMs(long concurrencyTaskTimeoutMs) {
+        this.concurrencyTaskTimeoutMs = concurrencyTaskTimeoutMs;
     }
 }

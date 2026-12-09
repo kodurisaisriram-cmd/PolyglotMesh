@@ -549,3 +549,21 @@ Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-W
 - **Upstream Integration Blocker:** Inspection of `origin/develop` (`87095e1`) confirms that `BenchmarkResponse`, `PolyglotBenchmarkService`, `ConcurrentBenchmarkResult`, `ConcurrentBenchmarkService`, and `StartupMetricsService` currently exist only on unmerged `origin/feature/backend-graalvm` (`fb66ef7`) and are not yet part of `polyglot-engine` on `develop`.
 - **Non-Duplicating Reactive Bridge:** `EngineConfig` registers `BenchmarkEngineGateway` (`ReflectiveBenchmarkEngineGateway`) and a dedicated bounded scheduler (`polyglotBenchmarkScheduler` using `polyglot-benchmark-worker-*` threads). `ReactiveBenchmarkService` wraps blocking benchmark calls in `Mono.fromCallable(...).subscribeOn(benchmarkScheduler)`.
 - **Current Runtime Behavior:** `GET /api/v1/benchmark/status` accurately reports `"integrationState": "PENDING_MERGE"`, and `POST /api/v1/benchmark` / `POST /api/benchmark` validates inputs (`400 Bad Request` on invalid language/blank code) and returns `503 Service Unavailable` (`ENGINE_UNAVAILABLE`) until `PolyglotBenchmarkService` is merged into `develop` — automatically activating once `polyglot-engine` exposes the class.
+
+---
+
+## 15. Week 3 Day 2 — Non-Blocking Threading & Concurrency API (9 December 2026)
+
+### Non-Blocking Threading Audit & Java 21 Virtual Threads
+- **Spring Virtual Threads vs. Reactor Scheduling:** `spring.threads.virtual.enabled: true` is configured in `application.yml`, enabling Java 21 virtual threads for Spring task execution. However, Netty event loops (`reactor-http-nio-*`) remain non-blocking platform threads, and enabling virtual threads on Spring Boot causes Reactor's global `Schedulers.boundedElastic()` to use virtual threads — which triggers Truffle's experimental virtual-thread warning inside `Context.err` for GraalVM 24.1.0.
+- **Dedicated Bounded Platform Pools:** All blocking GraalVM execution and benchmark services (`ReactiveExecutionService`, `ReactiveBenchmarkService`, `GraalVmExecutionBridgeService`) explicitly isolate blocking work onto dedicated bounded schedulers (`polyglot-worker-*`, `polyglot-benchmark-worker-*`, `polyglot-bridge-worker-*`) and enforce `ReactorThreadGuard.assertOffloadedFromNonBlockingThread(...)`.
+
+### Concurrency Benchmark Endpoint (`POST /api/v1/benchmark/concurrency` & `POST /api/benchmark/concurrency`)
+- **Gateway Integration + Reactive Fallback:** `EngineConfig` registers `ConcurrentBenchmarkGateway` (`ReflectiveConcurrentBenchmarkGateway`), wired to invoke `ConcurrentBenchmarkService.runConcurrencyTest(tasks)` when merged into `develop`. While `ConcurrentBenchmarkService` remains unmerged on `feature/backend-graalvm` (`6e3f7a9` on `develop` contains only compiled `.class` updates), `ReactiveBenchmarkService` executes `tasks` mixed Python and JavaScript workloads in parallel across `ExecutionService` using `Flux.range(1, tasks).flatMap(..., maxConcurrency)` (`executionSource: "WEBFLUX_BOUNDED_EXECUTOR"`).
+- **Resource Limits & Validation:**
+  - `tasks` defaults to `10` and is strictly bounded between `min-concurrency-tasks: 1` and `max-concurrency-tasks: 50` (invalid values return `400 Bad Request`).
+  - Active concurrent benchmark runs are guarded by a `Semaphore` (`max-concurrent-benchmarks: 2`), returning `429 Too Many Requests` (`EXECUTION_CAPACITY_EXCEEDED`) under saturation.
+  - Per-task timeout (`concurrency-task-timeout-ms: 25000`) accommodates cold parallel GraalPy initialization within the 30-second ceiling.
+- **Measured 10-Task Parallel Results (Live Packaged JAR, 9 Dec 2026):**
+  - **Cold JVM (`tasks=10`, 5 Python + 5 JS):** `successfulRequests = 10/10`, `failedRequests = 0`, `totalWallClockTimeMs = 15486`, `averageLatencyMs = 9600.6`, `requestsPerSecond = 0.6`
+  - **Warm JVM (`tasks=10`, 5 Python + 5 JS):** `successfulRequests = 10/10`, `failedRequests = 0`, `totalWallClockTimeMs = 1544`, `averageLatencyMs = 719.2`, `requestsPerSecond = 6.5`

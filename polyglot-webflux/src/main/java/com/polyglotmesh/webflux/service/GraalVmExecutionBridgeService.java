@@ -4,10 +4,12 @@ import com.polyglotmesh.webflux.dto.ExecutionRequestDto;
 import com.polyglotmesh.webflux.dto.ExecutionResponseDto;
 import com.polyglotmesh.webflux.exception.EngineUnavailableException;
 import com.polyglotmesh.webflux.exception.UnsupportedLanguageException;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
 import java.lang.reflect.Constructor;
@@ -32,9 +34,11 @@ public class GraalVmExecutionBridgeService implements ExecutionService {
     private final Method executeMethod;
     private final Constructor<?> requestConstructor;
     private final boolean engineAvailable;
+    private final Scheduler bridgeScheduler;
 
     public GraalVmExecutionBridgeService(LanguageService languageService) {
         this.languageService = languageService;
+        this.bridgeScheduler = Schedulers.newBoundedElastic(4, 50, "polyglot-bridge-worker");
         Object instance = null;
         Method method = null;
         Constructor<?> constructor = null;
@@ -83,11 +87,21 @@ public class GraalVmExecutionBridgeService implements ExecutionService {
 
         validateLanguage(requestDto.getLanguage());
 
-        // Offload blocking GraalVM execution to boundedElastic scheduler to protect Netty event-loop threads
-        return Mono.fromCallable(() -> executeOnEngine(requestDto))
-                .subscribeOn(Schedulers.boundedElastic())
-                .doOnSubscribe(sub -> log.debug("Scheduled execution for language '{}' on boundedElastic scheduler", requestDto.getLanguage()))
+        // Offload blocking GraalVM execution to dedicated bounded platform scheduler to protect Netty event-loop threads
+        return Mono.fromCallable(() -> {
+                    ReactorThreadGuard.assertOffloadedFromNonBlockingThread("bridge-execute");
+                    return executeOnEngine(requestDto);
+                })
+                .subscribeOn(bridgeScheduler)
+                .doOnSubscribe(sub -> log.debug("Scheduled execution for language '{}' on dedicated bridge scheduler", requestDto.getLanguage()))
                 .doOnSuccess(res -> log.debug("Execution completed in {} ms (success={})", res.getExecutionTimeMs(), res.isSuccess()));
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        if (!bridgeScheduler.isDisposed()) {
+            bridgeScheduler.dispose();
+        }
     }
 
     private ExecutionResponseDto executeOnEngine(ExecutionRequestDto requestDto) {

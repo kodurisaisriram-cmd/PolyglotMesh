@@ -84,6 +84,7 @@ public class ReactiveExecutionService implements ExecutionService {
                 canonicalLanguage, engineLanguageId, timeoutMs, dataBindings != null);
 
         return Mono.fromCallable(() -> {
+                    ReactorThreadGuard.assertOffloadedFromNonBlockingThread("execute");
                     log.debug("Executing script on worker thread [{}]", Thread.currentThread().getName());
                     if (dataBindings != null) {
                         return engine.executeWithData(engineLanguageId, code, dataBindings, timeoutMs);

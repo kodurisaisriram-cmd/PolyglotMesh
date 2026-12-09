@@ -2,7 +2,9 @@ package com.polyglotmesh.webflux.config;
 
 import com.polyglotmesh.service.PolyglotExecutionService;
 import com.polyglotmesh.webflux.service.BenchmarkEngineGateway;
+import com.polyglotmesh.webflux.service.ConcurrentBenchmarkGateway;
 import com.polyglotmesh.webflux.service.ReflectiveBenchmarkEngineGateway;
+import com.polyglotmesh.webflux.service.ReflectiveConcurrentBenchmarkGateway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -34,6 +36,12 @@ public class EngineConfig {
     public BenchmarkEngineGateway benchmarkEngineGateway(PolyglotExecutionService polyglotExecutionService) {
         log.info("Initializing BenchmarkEngineGateway for PolyglotBenchmarkService integration");
         return new ReflectiveBenchmarkEngineGateway(polyglotExecutionService);
+    }
+
+    @Bean
+    public ConcurrentBenchmarkGateway concurrentBenchmarkGateway(PolyglotExecutionService polyglotExecutionService) {
+        log.info("Initializing ConcurrentBenchmarkGateway for ConcurrentBenchmarkService integration");
+        return new ReflectiveConcurrentBenchmarkGateway(polyglotExecutionService);
     }
 
     @Bean(destroyMethod = "dispose")

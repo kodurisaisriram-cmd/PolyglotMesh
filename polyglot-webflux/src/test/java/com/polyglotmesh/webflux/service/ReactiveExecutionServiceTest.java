@@ -9,11 +9,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReactiveExecutionServiceTest {
@@ -264,5 +267,32 @@ class ReactiveExecutionServiceTest {
         StepVerifier.create(responseMono)
                 .thenCancel()
                 .verify();
+    }
+
+    @Test
+    @DisplayName("Verify ReactorThreadGuard blocks execution on non-blocking threads and offloads cleanly onto polyglot-worker")
+    void testNonBlockingThreadIsolation() {
+        StepVerifier.create(
+                        Mono.fromCallable(() -> {
+                                    assertTrue(Schedulers.isInNonBlockingThread());
+                                    assertThrows(IllegalStateException.class,
+                                            () -> ReactorThreadGuard.assertOffloadedFromNonBlockingThread("test-op"));
+                                    return true;
+                                })
+                                .subscribeOn(Schedulers.parallel())
+                )
+                .expectNext(true)
+                .verifyComplete();
+
+        ExecutionRequestDto request = new ExecutionRequestDto("js", "console.log('isolated');", 5000L);
+        StepVerifier.create(
+                        executionService.execute(request)
+                                .subscribeOn(Schedulers.parallel())
+                )
+                .assertNext(response -> {
+                    assertTrue(response.isSuccess());
+                    assertEquals("isolated", response.getOutput());
+                })
+                .verifyComplete();
     }
 }
