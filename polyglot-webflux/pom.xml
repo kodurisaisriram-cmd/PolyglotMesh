@@ -32,6 +32,12 @@
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
 
+        <!-- Reactive MongoDB persistence (non-blocking ReactiveMongoRepository) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb-reactive</artifactId>
+        </dependency>
+
         <!-- Jakarta Validation for API request payloads -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

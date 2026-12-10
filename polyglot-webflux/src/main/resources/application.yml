@@ -7,6 +7,9 @@ spring:
   threads:
     virtual:
       enabled: true
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/polyglotmesh}
 
 server:
   port: 8080

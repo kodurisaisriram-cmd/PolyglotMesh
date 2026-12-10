@@ -567,3 +567,26 @@ Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-W
 - **Measured 10-Task Parallel Results (Live Packaged JAR, 9 Dec 2026):**
   - **Cold JVM (`tasks=10`, 5 Python + 5 JS):** `successfulRequests = 10/10`, `failedRequests = 0`, `totalWallClockTimeMs = 15486`, `averageLatencyMs = 9600.6`, `requestsPerSecond = 0.6`
   - **Warm JVM (`tasks=10`, 5 Python + 5 JS):** `successfulRequests = 10/10`, `failedRequests = 0`, `totalWallClockTimeMs = 1544`, `averageLatencyMs = 719.2`, `requestsPerSecond = 6.5`
+
+---
+
+## 16. Week 4 Day 3 — Reactive MongoDB Product Model & Seed Dataset (10 December 2026)
+
+### Reactive MongoDB Configuration
+- Added `spring-boot-starter-data-mongodb-reactive` (non-blocking `ReactiveMongoRepository`, without blocking `MongoRepository` or JPA) to `pom.xml`.
+- Configured `spring.data.mongodb.uri: ${MONGODB_URI:mongodb://localhost:27017/polyglotmesh}` in `application.yml` targeting the `polyglotmesh` database (`products` collection).
+
+### Product Model, Idempotent Startup Seeder & Preview API (`GET /api/data/products`, `GET /api/v1/data/products`)
+- **`ProductDocument` (`products` collection):** Stores `id`, `product`, `price`, `demand`, and `sales`.
+- **`ProductRepository` & `ProductService`:** Extends `ReactiveMongoRepository<ProductDocument, String>` with deterministic ID ordering (`findAllByOrderByIdAsc()`).
+- **`DataSeeder`:** Reactive `ApplicationRunner` that checks `productRepository.count()` on startup and inserts five **illustrative demonstration products** only when the collection is empty, avoiding duplicates across restarts:
+
+| ID | Product | Price (Demo) | Demand Factor (Demo) | Sales (Demo) |
+| :--- | :--- | :---: | :---: | :---: |
+| `prod-101` | Cloud Compute Plan | `1200.0` | `1.45` | `320` |
+| `prod-102` | Enterprise License | `850.0` | `1.30` | `540` |
+| `prod-103` | Analytics Add-on | `400.0` | `1.15` | `410` |
+| `prod-104` | Managed Vector Store | `600.0` | `1.60` | `275` |
+| `prod-105` | Edge API Gateway | `300.0` | `1.10` | `780` |
+
+> **Note:** All five seeded records above are synthetic demonstration data created solely for polyglot preview and data-binding verification.
