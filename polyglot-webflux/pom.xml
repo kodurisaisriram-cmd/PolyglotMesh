@@ -23,6 +23,7 @@
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <start-class>com.polyglotmesh.webflux.WebfluxApplication</start-class>
     </properties>
 
     <dependencies>
@@ -94,6 +95,36 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>org.graalvm.buildtools</groupId>
+                <artifactId>native-maven-plugin</artifactId>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>polyglot-webflux</imageName>
+                            <mainClass>com.polyglotmesh.webflux.WebfluxApplication</mainClass>
+                            <buildArgs>
+                                <!-- Bounded for 8 GB development machines: fast AOT mode and capped parallel workers/heap -->
+                                <buildArg>-Ob</buildArg>
+                                <buildArg>--parallelism=2</buildArg>
+                                <buildArg>-J-Xmx4g</buildArg>
+                                <buildArg>--no-fallback</buildArg>
+                                <buildArg>-H:+ReportExceptionStackTraces</buildArg>
+                            </buildArgs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

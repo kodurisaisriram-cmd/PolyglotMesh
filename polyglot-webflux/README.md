@@ -590,3 +590,24 @@ Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-W
 | `prod-105` | Edge API Gateway | `300.0` | `1.10` | `780` |
 
 > **Note:** All five seeded records above are synthetic demonstration data created solely for polyglot preview and data-binding verification.
+
+---
+
+## 17. Week 3 Day 3 — Spring Boot AOT & Native Image Hints (11 December 2026)
+
+### Maven Native Build Tools Configuration (`pom.xml`)
+- Declared `org.graalvm.buildtools:native-maven-plugin` (`0.10.6` managed by `spring-boot-starter-parent:3.5.6`) and `<start-class>com.polyglotmesh.webflux.WebfluxApplication</start-class>` in `polyglot-webflux/pom.xml`.
+- Configured the `native` profile with `imageName=polyglot-webflux`, `mainClass=com.polyglotmesh.webflux.WebfluxApplication`, and memory-bounded GraalVM arguments suitable for 8 GB systems (`-Ob`, `--parallelism=2`, `-J-Xmx4g`, `--no-fallback`, `-H:+ReportExceptionStackTraces`).
+
+### Narrow Runtime & DTO Reflection Hints (`NativeRuntimeHintsConfig`)
+- **`@RegisterReflectionForBinding`:** Explicitly registers all WebFlux request/response DTOs (`ExecutionRequestDto`, `ExecutionResponseDto`, `BenchmarkRequestDto`, `BenchmarkResponseDto`, `ConcurrentBenchmarkResponseDto`, `StartupMetricsResponse`, `HealthResponse`, `LanguageInfoDto`, `SupportedLanguagesResponse`, `ErrorResponse`), `ProductDocument`, and core engine models (`ExecutionRequest`, `ExecutionResponse`).
+- **`PolyglotRuntimeHints` (`RuntimeHintsRegistrar`):**
+  - Registers constructor and public-method invocation hints for `com.polyglotmesh.service.PolyglotExecutionService` (`INVOKE_PUBLIC_CONSTRUCTORS`, `INVOKE_PUBLIC_METHODS`), avoiding broad declared-field/method reflection.
+  - Conditionally registers optional `feature/backend-graalvm` engine models (`BenchmarkResponse`, `ConcurrentBenchmarkResult`, `StartupMetrics`, `ProductRecord`) and services (`PolyglotBenchmarkService`, `ConcurrentBenchmarkService`, `StartupMetricsService`, `ProductDataBindingService`) via `registerTypeIfPresent` so AOT builds succeed on `develop` and automatically activate post-merge.
+- **Metadata Audit (`origin/feature/backend-graalvm`):** Audited `polyglot-engine/src/main/resources/META-INF/native-image/*`. Reused only verified narrow `ACCESS` field hints (`org.graalvm.polyglot.io.IOHelper`, `org.graalvm.polyglot.management.Management`) plus Polyglot/Truffle service-provider resource patterns (`META-INF/services/org.graalvm.polyglot.*`, `META-INF/services/com.oracle.truffle.*`, `META-INF/graalvm/*`), excluding agent-captured broad JDK JMX/security/BouncyCastle classes and duplicated `Frozen*.bin` lists.
+
+### Verification Commands
+```powershell
+mvn -f "polyglot-webflux/pom.xml" clean -Pnative prepare-package -DskipTests
+mvn -f "polyglot-webflux/pom.xml" test
+```
