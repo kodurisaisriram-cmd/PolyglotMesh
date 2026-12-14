@@ -1,54 +1,81 @@
 package com.polyglotmesh;
 
+import com.polyglotmesh.model.BenchmarkResponse;
 import com.polyglotmesh.model.ExecutionResponse;
+import com.polyglotmesh.model.PolyglotScript;
+import com.polyglotmesh.model.StartupMetrics;
+import com.polyglotmesh.service.MockMongoService;
+import com.polyglotmesh.service.PolyglotBenchmarkService;
 import com.polyglotmesh.service.PolyglotExecutionService;
-
-import java.util.HashMap;
-import java.util.Map;
+import com.polyglotmesh.service.ProductDataBindingService;
+import com.polyglotmesh.service.ScriptStorageService;
+import com.polyglotmesh.service.StartupMetricsService;
 
 public class Main {
     public static void main(String[] args) {
-        PolyglotExecutionService service = new PolyglotExecutionService();
+        long appStart = System.currentTimeMillis();
 
-        // 1. Create a native Java HashMap
-        Map<String, Object> pricingContext = new HashMap<>();
-        pricingContext.put("productId", "PROD-ENTERPRISE-101");
-        pricingContext.put("basePrice", 1200.0);
-        pricingContext.put("demandFactor", 1.25);
-        pricingContext.put("customerTier", "VIP");
+        // Initialize Core Services
+        PolyglotExecutionService executionService = new PolyglotExecutionService();
+        long initTimeMs = System.currentTimeMillis() - appStart;
 
-        System.out.println("[Step 1] Initial Java HashMap State before Python:");
-        pricingContext.forEach((k, v) -> System.out.println(k + " = " + v));
-        System.out.println();
+        StartupMetricsService startupMetricsService =
+                new StartupMetricsService(appStart, initTimeMs, "JVM-GRAALVM-21");
+        PolyglotBenchmarkService benchmarkService = new PolyglotBenchmarkService();
+        MockMongoService mongoService = new MockMongoService();
+        ProductDataBindingService dataBindingService =
+                new ProductDataBindingService(mongoService, executionService);
+        ScriptStorageService scriptStorageService = new ScriptStorageService(executionService);
 
-        // 2. Python script directly mutates the Java Map in memory (Zero JSON serialization!)
-        String pythonScript = 
-            "print('--- Python Execution Inside JVM Memory ---')\n" +
-            "base = contextData['basePrice']\n" +
-            "demand = contextData['demandFactor']\n" +
-            "tier = contextData['customerTier']\n" +
-            "\n" +
-            "# Pricing algorithm\n" +
-            "final_price = base * demand\n" +
-            "if tier == 'VIP':\n" +
-            "    final_price = final_price * 0.90 # 10% VIP Discount\n" +
-            "\n" +
-            "# Directly inject new calculated keys back into the Java Map!\n" +
-            "contextData['finalPrice'] = final_price\n" +
-            "contextData['discountApplied'] = '10% VIP Discount'\n" +
-            "contextData['engineStatus'] = 'SUCCESS_ZERO_SERIALIZATION'\n" +
-            "print(f'Python calculated final price: ${final_price}')\n";
+        // [MODULE 1 & 3] JavaScript Execution + Performance Benchmark
+         System.out.println("[1/4] Testing GraalJS & Polyglot vs. Mock REST Benchmark...");
+        BenchmarkResponse jsBench = benchmarkService.benchmark(
+                "js",
+                "const tier = 150 > 100 ? 'Premium' : 'Standard'; console.log('JS Tier:', tier);"
+        );
+        if (jsBench.isSuccess()) {
+            startupMetricsService.recordFirstExecution(jsBench.getPolyglotTimeMs());
+        }
+        System.out.println("  Output        : " + jsBench.getOutput());
+        System.out.println("  Polyglot Time : " + jsBench.getPolyglotTimeMs() + " ms");
+        System.out.println("  Mock REST Time: " + jsBench.getMockRestTimeMs() + " ms (Saved "
+                + jsBench.getLatencySavedMs() + " ms)\n");
 
-        System.out.println("[Step 2] Executing Python with Direct Memory Reference...");
-        ExecutionResponse response = service.executeWithData("python", pythonScript, pricingContext, 15000);
+        // [MODULE 2] Security Sandbox Audit (File System Lockdown)
+        System.out.println("[2/4] Testing Security Sandbox (Blocking Host File Read)...");
+        ExecutionResponse sandboxAudit = executionService.execute(
+                "python",
+                "with open('C:\\\\Windows\\\\System32\\\\drivers\\\\etc\\\\hosts', 'r') as f: print(f.read())",
+                45000
+        );
+        System.out.println("  Allowed?      : " + sandboxAudit.isSuccess() + " (Expected: false)");
+        System.out.println("  Sandbox Status: " + sandboxAudit.getError() + "\n");
 
-        System.out.println("\n[Step 3] Python Execution Result:");
-        System.out.println("  Status  : " + (response.isSuccess() ? "SUCCESS" : "FAILED"));
-        System.out.println("  Latency : " + response.getExecutionTimeMs() + " ms");
-        System.out.println("  Console :\n" + response.getOutput());
+        // [MODULE 4A] Mock MongoDB -> Java -> Python Native Pricing
+        System.out.println("[3/4] Running Mock MongoDB -> Java -> Python Data Binding...");
+        ExecutionResponse dataResult = dataBindingService.runDynamicPricingAnalysis();
+        System.out.println("  Success       : " + dataResult.isSuccess());
+        System.out.println("  Time          : " + dataResult.getExecutionTimeMs() + " ms");
+        System.out.println(dataResult.getOutput() + "\n");
 
-        // 3. Verify in Java: The Java Map was updated in real time!
-        System.out.println("\n[Step 4] Final Java HashMap State (Read in Java):");
-        pricingContext.forEach((k, v) -> System.out.println(k + " = " + v));
+        // [MODULE 4B] Saved Script CRUD + GraalVM Execution
+        System.out.println("[4/4] Saving, Loading & Executing Custom IDE Script...");
+        PolyglotScript saved = scriptStorageService.saveScript(
+                "Final Review Check",
+                "python",
+                "print('PolyglotMesh All 4 Weeks Verified!')"
+        );
+        ExecutionResponse scriptRun = scriptStorageService.runSavedScript(saved.getId());
+        System.out.println("  Saved Script  : " + saved.getId() + " (" + saved.getName() + ")");
+        System.out.println("  Success       : " + scriptRun.isSuccess());
+        System.out.println("  Output        : " + scriptRun.getOutput() + "\n");
+
+        // Startup Metrics Summary
+        StartupMetrics metrics = startupMetricsService.getStartupMetrics();
+        System.out.println("----------------------------------------------------------");
+        System.out.println("Startup Metrics : " + metrics);
+        System.out.println("==========================================================");
+        
+        System.exit(0);
     }
 }
