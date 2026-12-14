@@ -155,13 +155,21 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
-
 # ==============================================================================
-# Java & Maven Exclusions
+# Java, Maven & Native Build Exclusions
 # ==============================================================================
 *.class
+*.jar
+*.war
+*.exe
+*.pdb
+*.obj
 target/
 **/target/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
@@ -217,4 +225,3 @@ desktop.ini
 application-local.yml
 application-local.properties
 *.local
-
