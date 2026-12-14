@@ -1,8 +1,16 @@
 com\polyglotmesh\model\BenchmarkResponse.class
+com\polyglotmesh\service\StartupMetricsService.class
 com\polyglotmesh\service\PolyglotExecutionService.class
+com\polyglotmesh\service\ProductDataBindingService.class
+com\polyglotmesh\service\PolyglotExecutionService$1.class
 com\polyglotmesh\model\ExecutionRequest.class
 com\polyglotmesh\model\ConcurrentBenchmarkResult.class
+com\polyglotmesh\service\ScriptStorageService.class
+com\polyglotmesh\service\MockMongoService.class
 com\polyglotmesh\model\ExecutionResponse.class
 com\polyglotmesh\service\PolyglotBenchmarkService.class
 com\polyglotmesh\service\ConcurrentBenchmarkService.class
+com\polyglotmesh\model\PolyglotScript.class
 com\polyglotmesh\Main.class
+com\polyglotmesh\model\StartupMetrics.class
+com\polyglotmesh\model\ProductRecord.class

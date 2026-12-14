@@ -1,60 +1,81 @@
 package com.polyglotmesh;
 
+import com.polyglotmesh.model.BenchmarkResponse;
 import com.polyglotmesh.model.ExecutionResponse;
 import com.polyglotmesh.model.PolyglotScript;
+import com.polyglotmesh.model.StartupMetrics;
+import com.polyglotmesh.service.MockMongoService;
+import com.polyglotmesh.service.PolyglotBenchmarkService;
 import com.polyglotmesh.service.PolyglotExecutionService;
+import com.polyglotmesh.service.ProductDataBindingService;
 import com.polyglotmesh.service.ScriptStorageService;
+import com.polyglotmesh.service.StartupMetricsService;
 
 public class Main {
     public static void main(String[] args) {
-        PolyglotExecutionService execService = new PolyglotExecutionService();
-        ScriptStorageService scriptService = new ScriptStorageService(execService);
+        long appStart = System.currentTimeMillis();
 
-        // 1. List pre-seeded scripts
-        System.out.println("[Step 1] Pre-seeded IDE Scripts:");
-        for (PolyglotScript s : scriptService.listAllScripts()) {
-            System.out.printf("  • [%s] %-25s (%s)%n", s.getId(), s.getName(), s.getLanguage());
+        // Initialize Core Services
+        PolyglotExecutionService executionService = new PolyglotExecutionService();
+        long initTimeMs = System.currentTimeMillis() - appStart;
+
+        StartupMetricsService startupMetricsService =
+                new StartupMetricsService(appStart, initTimeMs, "JVM-GRAALVM-21");
+        PolyglotBenchmarkService benchmarkService = new PolyglotBenchmarkService();
+        MockMongoService mongoService = new MockMongoService();
+        ProductDataBindingService dataBindingService =
+                new ProductDataBindingService(mongoService, executionService);
+        ScriptStorageService scriptStorageService = new ScriptStorageService(executionService);
+
+        // [MODULE 1 & 3] JavaScript Execution + Performance Benchmark
+         System.out.println("[1/4] Testing GraalJS & Polyglot vs. Mock REST Benchmark...");
+        BenchmarkResponse jsBench = benchmarkService.benchmark(
+                "js",
+                "const tier = 150 > 100 ? 'Premium' : 'Standard'; console.log('JS Tier:', tier);"
+        );
+        if (jsBench.isSuccess()) {
+            startupMetricsService.recordFirstExecution(jsBench.getPolyglotTimeMs());
         }
-        System.out.println();
+        System.out.println("  Output        : " + jsBench.getOutput());
+        System.out.println("  Polyglot Time : " + jsBench.getPolyglotTimeMs() + " ms");
+        System.out.println("  Mock REST Time: " + jsBench.getMockRestTimeMs() + " ms (Saved "
+                + jsBench.getLatencySavedMs() + " ms)\n");
 
-        // 2. Save a new custom Python script
-        System.out.println("[Step 2] Saving New Script:");
-        PolyglotScript saved = scriptService.saveScript(
-                "Surge Discount Engine",
+        // [MODULE 2] Security Sandbox Audit (File System Lockdown)
+        System.out.println("[2/4] Testing Security Sandbox (Blocking Host File Read)...");
+        ExecutionResponse sandboxAudit = executionService.execute(
                 "python",
-                "price = 1000\nprint(f'Initial Surge Price: ${price}')"
+                "with open('C:\\\\Windows\\\\System32\\\\drivers\\\\etc\\\\hosts', 'r') as f: print(f.read())",
+                45000
         );
-        System.out.println("  Saved ID   : " + saved.getId());
-        System.out.println("  Created At : " + saved.getCreatedAt() + "\n");
+        System.out.println("  Allowed?      : " + sandboxAudit.isSuccess() + " (Expected: false)");
+        System.out.println("  Sandbox Status: " + sandboxAudit.getError() + "\n");
 
-        // 3. Update the saved script
-        System.out.println("[Step 3] Updating Saved Script Code:");
-        scriptService.updateScript(
-                saved.getId(),
-                "Surge Discount Engine v2",
+        // [MODULE 4A] Mock MongoDB -> Java -> Python Native Pricing
+        System.out.println("[3/4] Running Mock MongoDB -> Java -> Python Data Binding...");
+        ExecutionResponse dataResult = dataBindingService.runDynamicPricingAnalysis();
+        System.out.println("  Success       : " + dataResult.isSuccess());
+        System.out.println("  Time          : " + dataResult.getExecutionTimeMs() + " ms");
+        System.out.println(dataResult.getOutput() + "\n");
+
+        // [MODULE 4B] Saved Script CRUD + GraalVM Execution
+        System.out.println("[4/4] Saving, Loading & Executing Custom IDE Script...");
+        PolyglotScript saved = scriptStorageService.saveScript(
+                "Final Review Check",
                 "python",
-                "price = 1000\ndiscount = 0.85\nprint(f'Updated Surge Price: ${price * discount:.2f}')"
+                "print('PolyglotMesh All 4 Weeks Verified!')"
         );
-        PolyglotScript reloaded = scriptService.getScriptById(saved.getId()).orElseThrow();
-        System.out.println("  New Name   : " + reloaded.getName());
-        System.out.println("  Updated At : " + reloaded.getUpdatedAt() + "\n");
+        ExecutionResponse scriptRun = scriptStorageService.runSavedScript(saved.getId());
+        System.out.println("  Saved Script  : " + saved.getId() + " (" + saved.getName() + ")");
+        System.out.println("  Success       : " + scriptRun.isSuccess());
+        System.out.println("  Output        : " + scriptRun.getOutput() + "\n");
 
-        // 4. Load and Execute the saved script directly inside GraalVM
-        System.out.println("[Step 4] Running Saved Script [" + reloaded.getId() + "] via GraalVM:");
-        ExecutionResponse res = scriptService.runSavedScript(reloaded.getId());
-        System.out.println("  Success : " + res.isSuccess());
-        System.out.println("  Time    : " + res.getExecutionTimeMs() + " ms");
-        System.out.println("  Output  : " + res.getOutput() + "\n");
-
-        if (res.getError() != null) {
-    System.out.println("  Error   : " + res.getError());
-}
-
-        // 5. Delete temporary script and verify count
-        boolean deleted = scriptService.deleteScript(reloaded.getId());
-        System.out.println("[Step 5] Deleted [" + reloaded.getId() + "]: " + deleted);
-        System.out.println("  Remaining Scripts: " + scriptService.listAllScripts().size());
-
+        // Startup Metrics Summary
+        StartupMetrics metrics = startupMetricsService.getStartupMetrics();
+        System.out.println("----------------------------------------------------------");
+        System.out.println("Startup Metrics : " + metrics);
+        System.out.println("==========================================================");
+        
         System.exit(0);
     }
 }
