@@ -1,0 +1,1170 @@
+{
+  "info": {
+    "_postman_id": "9f6c3d72-4c4b-4e89-8f42-polyglotmesh-w4",
+    "name": "PolyglotMesh WebFlux API (Complete Week 1-4)",
+    "description": "Complete Postman collection for PolyglotMesh Spring WebFlux Reactive Backend & GraalVM Sandbox: Health, Languages, Python/JS Execution, Zero-Serialization Java-Python HashMap Interop, Watchdog Timeouts, Sandbox Restrictions, Benchmark & Concurrency APIs, Startup Metrics, Reactive MongoDB Script CRUD, Seeded Products, and Zero-Serialization Product Data Binding.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "scriptId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "prod-101",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Engine Status",
+      "item": [
+        {
+          "name": "Custom Reactive Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Application status is UP', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('UP');",
+                  "    pm.expect(json.module).to.eql('polyglot-webflux');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            }
+          }
+        },
+        {
+          "name": "Spring Boot Actuator Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Actuator status is UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "GraalVM Engine Integration Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Engine is integrated and available', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.engineAvailable).to.eql(true);",
+                  "    pm.expect(json.integrationState).to.eql('INTEGRATED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute", "status"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Languages & Limits",
+      "item": [
+        {
+          "name": "Get Supported Languages & Validation Bounds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Supports python and javascript with bounds', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.languages.length).to.eql(2);",
+                  "    pm.expect(json.defaultTimeoutMs).to.eql(10000);",
+                  "    pm.expect(json.minTimeoutMs).to.eql(100);",
+                  "    pm.expect(json.maxTimeoutMs).to.eql(30000);",
+                  "    pm.expect(json.maxCodeLength).to.eql(20000);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/languages",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "languages"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Live Code Execution",
+      "item": [
+        {
+          "name": "Execute Python (Hello PolyglotMesh)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Python execution succeeded', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.output).to.include('Hello PolyglotMesh');",
+                  "    pm.expect(json.error).to.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"print('Hello PolyglotMesh')\",\n  \"timeoutMs\": 25000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Execute Python Alias (py)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Alias py normalized to python', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.output).to.eql('30');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"py\",\n  \"code\": \"print(10 + 20)\",\n  \"timeoutMs\": 15000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Execute JavaScript (Hello PolyglotMesh)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('JavaScript execution succeeded', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('javascript');",
+                  "    pm.expect(json.output).to.include('Hello PolyglotMesh');",
+                  "    pm.expect(json.error).to.be.null;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"console.log('Hello PolyglotMesh');\",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Execute JavaScript Alias (js)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Alias js normalized to javascript', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('javascript');",
+                  "    pm.expect(json.output).to.eql('42');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"js\",\n  \"code\": \"console.log(40 + 2);\",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Mid-Assessment Demonstrations",
+      "item": [
+        {
+          "name": "Demo 1: Java HashMap -> Python In-Memory Interop",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Python manipulated Java HashMap in memory', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.contextData.finalPrice).to.eql(1350);",
+                  "    pm.expect(json.contextData.discountApplied).to.eql('10% VIP Discount');",
+                  "    pm.expect(json.contextData.engineStatus).to.eql('SUCCESS_ZERO_SERIALIZATION');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"base = contextData['basePrice']\\ndemand = contextData['demandFactor']\\ntier = contextData['customerTier']\\nfinal_price = base * demand\\nif tier == 'VIP':\\n    final_price = final_price * 0.90\\ncontextData['finalPrice'] = final_price\\ncontextData['discountApplied'] = '10% VIP Discount'\\ncontextData['engineStatus'] = 'SUCCESS_ZERO_SERIALIZATION'\\nprint(f'Calculated Final Price: {final_price}')\",\n  \"timeoutMs\": 25000,\n  \"contextData\": {\n    \"productId\": \"PROD-ENTERPRISE-101\",\n    \"basePrice\": 1200.0,\n    \"demandFactor\": 1.25,\n    \"customerTier\": \"VIP\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Demo 2: Infinite Loop Handling (Python)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Watchdog aborted infinite loop on timeout', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.error).to.eql('Execution timed out after 1000 ms');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"while True:\\n    pass\",\n  \"timeoutMs\": 1000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Demo 3: Infinite Loop Handling (JavaScript)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Watchdog aborted JS infinite loop on timeout', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.error).to.eql('Execution timed out after 1000 ms');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"while (true) {}\",\n  \"timeoutMs\": 1000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Demo 4: Syntax Error Handling (Python)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Clean syntax error without host stack trace', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.error).to.include('SyntaxError');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"def broken_function(:\",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Demo 5: Runtime Exception Handling (Python ZeroDivisionError)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Clean runtime error returned', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.error).to.include('ZeroDivisionError');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"print(1 / 0)\",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Demo 6: Sandbox Security (Filesystem Write Blocked)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Host filesystem write blocked', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.output).to.include('Operation not permitted');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"try:\\n    with open('sandbox_probe.tmp', 'w') as f:\\n        f.write('test')\\n    print('ALLOWED')\\nexcept Exception as e:\\n    print('BLOCKED:', e)\",\n  \"timeoutMs\": 10000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. API Validation & Error Handling",
+      "item": [
+        {
+          "name": "Reject Unsupported Language (Ruby -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Structured VALIDATION_FAILED returned', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.errorCode).to.eql('VALIDATION_FAILED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"ruby\",\n  \"code\": \"puts 'Hello'\",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Reject Blank Code (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('ErrorCode is VALIDATION_FAILED', function () { pm.expect(pm.response.json().errorCode).to.eql('VALIDATION_FAILED'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"   \",\n  \"timeoutMs\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Reject Excessive Timeout (> 30000 ms -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('ErrorCode is VALIDATION_FAILED', function () { pm.expect(pm.response.json().errorCode).to.eql('VALIDATION_FAILED'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"print('hi')\",\n  \"timeoutMs\": 35000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Reject Malformed JSON (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('ErrorCode is MALFORMED_REQUEST', function () { pm.expect(pm.response.json().errorCode).to.eql('MALFORMED_REQUEST'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"language\": \"python\", \"code\": \"print(1)\""
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "execute"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Benchmark & Startup Metrics (Week 3)",
+      "item": [
+        {
+          "name": "Get Benchmark Integration Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Benchmark and concurrency engines integrated', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.benchmarkEngineAvailable).to.eql(true);",
+                  "    pm.expect(json.integrationState).to.eql('INTEGRATED');",
+                  "    pm.expect(json.concurrentBenchmarkEngineAvailable).to.eql(true);",
+                  "    pm.expect(json.sourceBranch).to.eql('develop');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "status"]
+            }
+          }
+        },
+        {
+          "name": "Benchmark Python Execution vs Mock REST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Real polyglot latency and mock REST speedup returned', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.polyglotTimeMs).to.be.a('number');",
+                  "    pm.expect(json.mockRestTimeMs).to.be.a('number');",
+                  "    pm.expect(json.speedupRatio).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"total = sum(i * i for i in range(1000))\\nprint(total)\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark"]
+            }
+          }
+        },
+        {
+          "name": "Benchmark JavaScript Execution vs Mock REST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('JS benchmark succeeds', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('javascript');",
+                  "    pm.expect(json.polyglotTimeMs).to.be.a('number');",
+                  "    pm.expect(json.mockRestTimeMs).to.be.a('number');",
+                  "    pm.expect(json.speedupRatio).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const sum = Array.from({length: 100}, (_, i) => i * 2).reduce((a, b) => a + b, 0); console.log(sum);\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark"]
+            }
+          }
+        },
+        {
+          "name": "Run 10-Task Parallel Concurrency Benchmark",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('All 10 parallel tasks succeeded', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.totalRequests).to.eql(10);",
+                  "    pm.expect(json.successfulRequests).to.eql(10);",
+                  "    pm.expect(json.failedRequests).to.eql(0);",
+                  "    pm.expect(json.requestsPerSecond).to.be.above(0);",
+                  "    pm.expect(json.executionSource).to.eql('ENGINE_CONCURRENT_BENCHMARK_SERVICE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/concurrency?tasks=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "concurrency"],
+              "query": [
+                { "key": "tasks", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject Out-of-Range Concurrency Tasks (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/concurrency?tasks=100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "concurrency"],
+              "query": [
+                { "key": "tasks", "value": "100" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Startup & Live Uptime Metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Startup metrics separate readiness duration from live uptime', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.ready).to.eql(true);",
+                  "    pm.expect(['JVM', 'NATIVE_IMAGE']).to.include(json.runtimeMode);",
+                  "    pm.expect(json.startupDurationMs).to.be.a('number');",
+                  "    pm.expect(json.processToReadyMs).to.be.a('number');",
+                  "    pm.expect(json.uptimeMs).to.be.a('number');",
+                  "    pm.expect(json.uptimeSupported).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/metrics/startup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "metrics", "startup"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Script CRUD Persistence (Week 4 MongoDB)",
+      "item": [
+        {
+          "name": "Create Python Script in MongoDB (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Script persisted with timestamps', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.createdAt).to.be.a('string');",
+                  "    pm.expect(json.updatedAt).to.be.a('string');",
+                  "    pm.collectionVariables.set('scriptId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Pricing Script\",\n  \"language\": \"python\",\n  \"code\": \"print('Saved in MongoDB polyglotmesh.scripts')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts"]
+            }
+          }
+        },
+        {
+          "name": "List All Scripts Sorted by Latest Update (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns array of saved scripts', function () {",
+                  "    var arr = pm.response.json();",
+                  "    pm.expect(arr).to.be.an('array');",
+                  "    pm.expect(arr.length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts"]
+            }
+          }
+        },
+        {
+          "name": "Get Script by ID (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Retrieved matching script ID', function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('scriptId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Script Preserving createdAt (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Script updated cleanly', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.name).to.eql('Postman Pricing Script v2');",
+                  "    pm.expect(json.createdAt).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Pricing Script v2\",\n  \"language\": \"python\",\n  \"code\": \"print('Updated in MongoDB while preserving createdAt')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Script by ID (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204', function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Nonexistent Script Returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('ErrorCode is RESOURCE_NOT_FOUND', function () { pm.expect(pm.response.json().errorCode).to.eql('RESOURCE_NOT_FOUND'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/nonexistent-script-999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "nonexistent-script-999"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Product Dataset & Data Binding (Week 4)",
+      "item": [
+        {
+          "name": "List Seeded Demo Products (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('At least 5 seeded demonstration products returned', function () {",
+                  "    var products = pm.response.json();",
+                  "    pm.expect(products).to.be.an('array');",
+                  "    pm.expect(products.length).to.be.at.least(5);",
+                  "    pm.collectionVariables.set('productId', products[0].id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/data/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "products"]
+            }
+          }
+        },
+        {
+          "name": "Execute Python Dynamic Pricing on MongoDB Product (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Python mutated shared Java Map without JSON serialization', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.execution.success).to.eql(true);",
+                  "    pm.expect(json.execution.error).to.be.null;",
+                  "    pm.expect(json.mutatedData.adjustedPrice).to.be.a('number');",
+                  "    pm.expect(json.mutatedData.projectedRevenue).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"language\": \"python\",\n  \"code\": \"adjusted = round(contextData['basePrice'] * contextData['demandFactor'], 2)\\nrevenue = round(adjusted * contextData['sales'], 2)\\ncontextData['adjustedPrice'] = adjusted\\ncontextData['projectedRevenue'] = revenue\\nprint(f\\\"{contextData['product']}: adjusted={adjusted}, revenue={revenue}\\\")\",\n  \"timeoutMs\": 25000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Execute JavaScript Discount Mutation on MongoDB Product (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('JavaScript mutated shared Java Map cleanly', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.execution.success).to.eql(true);",
+                  "    pm.expect(json.mutatedData.discountedPrice).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"language\": \"javascript\",\n  \"code\": \"const discounted = Math.round(contextData.basePrice * 0.9 * 100) / 100; contextData.discountedPrice = discounted; console.log(contextData.product + ' discounted -> ' + discounted);\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Reject Unknown Product ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('ErrorCode is RESOURCE_NOT_FOUND', function () { pm.expect(pm.response.json().errorCode).to.eql('RESOURCE_NOT_FOUND'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"unknown-product-999\",\n  \"language\": \"python\",\n  \"code\": \"print('should fail with 404')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

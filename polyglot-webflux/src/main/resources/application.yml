@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: polyglot-webflux
+  main:
+    web-application-type: reactive
+    banner-mode: console
+  threads:
+    virtual:
+      enabled: true
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/polyglotmesh}
+
+server:
+  port: 8080
+  address: 127.0.0.1
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+
+polyglot:
+  engine:
+    default-timeout-ms: 10000
+    min-timeout-ms: 100
+    max-timeout-ms: 30000
+    max-code-length: 20000
+    thread-pool-size: 10
+    task-queue-capacity: 100
+    default-concurrency-tasks: 10
+    min-concurrency-tasks: 1
+    max-concurrency-tasks: 50
+    max-concurrent-benchmarks: 2
+    concurrency-task-timeout-ms: 25000
+    supported-languages:
+      - python
+      - javascript
+
+logging:
+  level:
+    root: INFO
+    com.polyglotmesh.webflux: DEBUG
+    org.springframework.web: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
