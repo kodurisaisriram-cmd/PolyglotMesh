@@ -1,14 +1,24 @@
 {
   "info": {
-    "_postman_id": "9f6c3d72-4c4b-4e89-8f42-polyglotmesh-w2",
-    "name": "PolyglotMesh WebFlux API (Week 2)",
-    "description": "Complete Postman collection for PolyglotMesh Spring WebFlux Reactive Backend & GraalVM Mid-Assessment Demonstration (Health, Languages, Python/JS Execution, Zero-Serialization Java-Python HashMap Interop, Infinite Loop Timeout Watchdog, Sandbox Restrictions, and Validation Errors).",
+    "_postman_id": "9f6c3d72-4c4b-4e89-8f42-polyglotmesh-w4",
+    "name": "PolyglotMesh WebFlux API (Complete Week 1-4)",
+    "description": "Complete Postman collection for PolyglotMesh Spring WebFlux Reactive Backend & GraalVM Sandbox: Health, Languages, Python/JS Execution, Zero-Serialization Java-Python HashMap Interop, Watchdog Timeouts, Sandbox Restrictions, Benchmark & Concurrency APIs, Startup Metrics, Reactive MongoDB Script CRUD, Seeded Products, and Zero-Serialization Product Data Binding.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "scriptId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "prod-101",
       "type": "string"
     }
   ],
@@ -623,6 +633,534 @@
               "raw": "{{baseUrl}}/api/v1/execute",
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "execute"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Benchmark & Startup Metrics (Week 3)",
+      "item": [
+        {
+          "name": "Get Benchmark Integration Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Benchmark and concurrency engines integrated', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.benchmarkEngineAvailable).to.eql(true);",
+                  "    pm.expect(json.integrationState).to.eql('INTEGRATED');",
+                  "    pm.expect(json.concurrentBenchmarkEngineAvailable).to.eql(true);",
+                  "    pm.expect(json.sourceBranch).to.eql('develop');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "status"]
+            }
+          }
+        },
+        {
+          "name": "Benchmark Python Execution vs Mock REST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Real polyglot latency and mock REST speedup returned', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.polyglotTimeMs).to.be.a('number');",
+                  "    pm.expect(json.mockRestTimeMs).to.be.a('number');",
+                  "    pm.expect(json.speedupRatio).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"code\": \"total = sum(i * i for i in range(1000))\\nprint(total)\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark"]
+            }
+          }
+        },
+        {
+          "name": "Benchmark JavaScript Execution vs Mock REST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('JS benchmark succeeds', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(true);",
+                  "    pm.expect(json.language).to.eql('javascript');",
+                  "    pm.expect(json.polyglotTimeMs).to.be.a('number');",
+                  "    pm.expect(json.mockRestTimeMs).to.be.a('number');",
+                  "    pm.expect(json.speedupRatio).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"javascript\",\n  \"code\": \"const sum = Array.from({length: 100}, (_, i) => i * 2).reduce((a, b) => a + b, 0); console.log(sum);\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark"]
+            }
+          }
+        },
+        {
+          "name": "Run 10-Task Parallel Concurrency Benchmark",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('All 10 parallel tasks succeeded', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.totalRequests).to.eql(10);",
+                  "    pm.expect(json.successfulRequests).to.eql(10);",
+                  "    pm.expect(json.failedRequests).to.eql(0);",
+                  "    pm.expect(json.requestsPerSecond).to.be.above(0);",
+                  "    pm.expect(json.executionSource).to.eql('ENGINE_CONCURRENT_BENCHMARK_SERVICE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/concurrency?tasks=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "concurrency"],
+              "query": [
+                { "key": "tasks", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reject Out-of-Range Concurrency Tasks (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/benchmark/concurrency?tasks=100",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "benchmark", "concurrency"],
+              "query": [
+                { "key": "tasks", "value": "100" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Startup & Live Uptime Metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Startup metrics separate readiness duration from live uptime', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.ready).to.eql(true);",
+                  "    pm.expect(['JVM', 'NATIVE_IMAGE']).to.include(json.runtimeMode);",
+                  "    pm.expect(json.startupDurationMs).to.be.a('number');",
+                  "    pm.expect(json.processToReadyMs).to.be.a('number');",
+                  "    pm.expect(json.uptimeMs).to.be.a('number');",
+                  "    pm.expect(json.uptimeSupported).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/metrics/startup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "metrics", "startup"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Script CRUD Persistence (Week 4 MongoDB)",
+      "item": [
+        {
+          "name": "Create Python Script in MongoDB (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Script persisted with timestamps', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.language).to.eql('python');",
+                  "    pm.expect(json.createdAt).to.be.a('string');",
+                  "    pm.expect(json.updatedAt).to.be.a('string');",
+                  "    pm.collectionVariables.set('scriptId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Pricing Script\",\n  \"language\": \"python\",\n  \"code\": \"print('Saved in MongoDB polyglotmesh.scripts')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts"]
+            }
+          }
+        },
+        {
+          "name": "List All Scripts Sorted by Latest Update (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns array of saved scripts', function () {",
+                  "    var arr = pm.response.json();",
+                  "    pm.expect(arr).to.be.an('array');",
+                  "    pm.expect(arr.length).to.be.above(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts"]
+            }
+          }
+        },
+        {
+          "name": "Get Script by ID (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Retrieved matching script ID', function () {",
+                  "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('scriptId'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Script Preserving createdAt (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Script updated cleanly', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.name).to.eql('Postman Pricing Script v2');",
+                  "    pm.expect(json.createdAt).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Pricing Script v2\",\n  \"language\": \"python\",\n  \"code\": \"print('Updated in MongoDB while preserving createdAt')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Script by ID (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204', function () { pm.response.to.have.status(204); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/{{scriptId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "{{scriptId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Nonexistent Script Returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('ErrorCode is RESOURCE_NOT_FOUND', function () { pm.expect(pm.response.json().errorCode).to.eql('RESOURCE_NOT_FOUND'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/scripts/nonexistent-script-999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "scripts", "nonexistent-script-999"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Product Dataset & Data Binding (Week 4)",
+      "item": [
+        {
+          "name": "List Seeded Demo Products (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('At least 5 seeded demonstration products returned', function () {",
+                  "    var products = pm.response.json();",
+                  "    pm.expect(products).to.be.an('array');",
+                  "    pm.expect(products.length).to.be.at.least(5);",
+                  "    pm.collectionVariables.set('productId', products[0].id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/data/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "products"]
+            }
+          }
+        },
+        {
+          "name": "Execute Python Dynamic Pricing on MongoDB Product (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Python mutated shared Java Map without JSON serialization', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.execution.success).to.eql(true);",
+                  "    pm.expect(json.execution.error).to.be.null;",
+                  "    pm.expect(json.mutatedData.adjustedPrice).to.be.a('number');",
+                  "    pm.expect(json.mutatedData.projectedRevenue).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"language\": \"python\",\n  \"code\": \"adjusted = round(contextData['basePrice'] * contextData['demandFactor'], 2)\\nrevenue = round(adjusted * contextData['sales'], 2)\\ncontextData['adjustedPrice'] = adjusted\\ncontextData['projectedRevenue'] = revenue\\nprint(f\\\"{contextData['product']}: adjusted={adjusted}, revenue={revenue}\\\")\",\n  \"timeoutMs\": 25000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Execute JavaScript Discount Mutation on MongoDB Product (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('JavaScript mutated shared Java Map cleanly', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.execution.success).to.eql(true);",
+                  "    pm.expect(json.mutatedData.discountedPrice).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"language\": \"javascript\",\n  \"code\": \"const discounted = Math.round(contextData.basePrice * 0.9 * 100) / 100; contextData.discountedPrice = discounted; console.log(contextData.product + ' discounted -> ' + discounted);\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
+            }
+          }
+        },
+        {
+          "name": "Reject Unknown Product ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('ErrorCode is RESOURCE_NOT_FOUND', function () { pm.expect(pm.response.json().errorCode).to.eql('RESOURCE_NOT_FOUND'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"unknown-product-999\",\n  \"language\": \"python\",\n  \"code\": \"print('should fail with 404')\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/data/execute",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "data", "execute"]
             }
           }
         }

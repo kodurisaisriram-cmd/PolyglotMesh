@@ -611,3 +611,100 @@ Import [PolyglotMesh-WebFlux-API.postman_collection.json](postman/PolyglotMesh-W
 mvn -f "polyglot-webflux/pom.xml" clean -Pnative prepare-package -DskipTests
 mvn -f "polyglot-webflux/pom.xml" test
 ```
+
+---
+
+## 18. Upstream Integration (`origin/develop`) & Live Benchmark APIs (Week 3 Completion)
+
+Following merge of `origin/develop` (`047a1b1`, PR #5 from `feature/backend-graalvm`) into `feature/backend-webflux`:
+- **Direct Spring Beans (`EngineConfig`):** Registered Aakash Verma's `PolyglotExecutionService`, `PolyglotBenchmarkService`, `ConcurrentBenchmarkService`, and `com.polyglotmesh.service.StartupMetricsService` directly as Spring-managed beans alongside bounded schedulers (`polyglot-worker-*`, `polyglot-benchmark-worker-*`).
+- **Benchmark Endpoints:**
+  - `POST /api/benchmark` & `/api/v1/benchmark`: Wraps synchronous `PolyglotBenchmarkService.benchmark(...)` inside `Mono.fromCallable(...).subscribeOn(polyglotBenchmarkScheduler)`.
+  - `POST /api/benchmark/concurrency?tasks=10` & `/api/v1/benchmark/concurrency`: Calls `ConcurrentBenchmarkService.runConcurrencyTest(tasks)` (`tasks` bounded `1..50`, max 2 concurrent runs via `Semaphore`, lazy runtime warmup to prevent cold virtual-thread timeout).
+  - `GET /api/benchmark/status` & `/api/v1/benchmark/status`: Reports `"integrationState": "INTEGRATED"`, `"sourceBranch": "develop"`, and notes that `mockRestTimeMs` is a simulated REST + JSON baseline.
+- **Startup Metrics (`GET /api/metrics/startup` & `/api/v1/metrics/startup`):** Combines Spring `ApplicationReadyEvent` (`startupDurationMs`, `processToReadyMs`) and `ManagementFactory.getRuntimeMXBean().getUptime()` (`uptimeMs`) with engine startup telemetry (`firstExecutionTimeMs`, `engineTotalStartupTimeMs`).
+
+### Live Measured JVM Verification Results (Packaged JAR, 14 Dec 2026)
+
+| Metric / Endpoint | Measured Result | Notes |
+| :--- | :--- | :--- |
+| **Cold JVM Startup (`Server #1`, port `18081`)** | `startupDurationMs = 9377 ms`, `processToReadyMs = 10846 ms`, External `ready=true` wall time = `11956 ms` | Includes MongoDB client init, `DataSeeder`, and GraalVM engine bean init |
+| **Warm Host JVM Startup (`Server #2`, port `18082`)** | `startupDurationMs = 9495 ms`, `processToReadyMs = 10928 ms`, External `ready=true` wall time = `11398 ms` | Measured after process restart |
+| **`POST /api/execute` (Cold Python, `timeoutMs=25000`)** | `success = true`, `executionTimeMs = 14907 ms`, output `PY_COLD_OK:30` | Cold first-ever GraalPy load exceeds default `10000 ms` timeout (`11490 ms` observed without buffer) |
+| **`POST /api/execute` (Warm Python, default `10000 ms`)** | `success = true`, `executionTimeMs = 1158 ms`, output `PY_WARM_OK:30` | Warm Truffle runtime |
+| **`POST /api/v1/execute` (JavaScript, cold first-run)** | `success = true`, `executionTimeMs = 1561 ms`, output `JS_OK:30` | GraalJS initializes ~10x faster than GraalPy |
+| **`POST /api/execute` (Timeout Infinite Loop, `1000 ms`)** | `success = false`, `executionTimeMs = 1034 ms`, `Execution timed out after 1000 ms` | Watchdog cancelled execution cleanly; subsequent `GET /api/health` returned `UP` |
+| **`POST /api/benchmark` (Python warm)** | `polyglotTimeMs = 725`, `mockRestTimeMs = 747`, `speedupRatio = 1.0`, `latencySavedMs = 22` | Actual engine benchmark vs simulated REST baseline |
+| **`POST /api/v1/benchmark` (JavaScript warm)** | `polyglotTimeMs = 177`, `mockRestTimeMs = 198`, `speedupRatio = 1.1`, `latencySavedMs = 21` | Actual engine benchmark vs simulated REST baseline |
+| **`POST /api/benchmark/concurrency?tasks=10`** | `totalRequests = 10`, `successfulRequests = 10`, `failedRequests = 0`, `totalWallClockTimeMs = 1577 ms`, `averageLatencyMs = 787.4 ms`, `requestsPerSecond = 6.3` | Executed via `ENGINE_CONCURRENT_BENCHMARK_SERVICE` (`VirtualThreadPerTaskExecutor`) |
+| **`GET /api/metrics/startup` (Post-Execution)** | `firstExecutionTimeMs = 14907 ms`, `engineTotalStartupTimeMs = 23319 ms` | Distinct from live `uptimeMs` |
+
+---
+
+## 19. GraalVM Native Image Compilation & Hardware Blocker Report (Week 3 Day 4)
+
+- **Verified Toolchain (Windows 11 x64):** Oracle GraalVM JDK `21.0.12+7.1` (`native-image 21.0.12`), Apache Maven `3.9.15`, Visual Studio Build Tools 2022 (`MSVC 14.44.35207` `cl.exe` + `link.exe`).
+- **Spring Boot AOT Verification (`mvn -o clean -Pnative prepare-package -DskipTests`):** **PASSED** (`43.617 s`), scanning 50 main sources + 2 Reactive MongoDB repositories and emitting `reflect-config.json` with all Week 1–4 DTOs/documents.
+- **Native Image Compilation Status (`native:compile` — NOT GENERATED / MEMORY-BLOCKED):**
+  1. **Dual-Language Build (`-Pnative-full`: GraalPy + GraalJS + WebFlux + MongoDB):** Stalled in `[2/8] Performing analysis...` past 17 minutes (`4,127 CPU-s`; resident working set dropped from `3,461 MB` to `258 MB` under Windows swap contention inside `-J-Xmx4g` on a **7.33 GB physical RAM** host).
+  2. **JavaScript-Only Native Profile (`-Pnative`: excludes `org.graalvm.polyglot:python`, keeping GraalJS + WebFlux + MongoDB):** Completed resource scanning (`74,267+` entries), then saturated `[2/8] Performing analysis...` (`8,731.95 CPU-s`, working set `2.8–3.68 GB`) due to Serial GC heap exhaustion against the `3.56 GB` (`-J-Xmx4g`) ceiling.
+- **Profile Separation (`pom.xml`):**
+  - `jvm-python` (`activeByDefault: true`): Working JVM runtime & tests with **full Python + JavaScript**.
+  - `native`: JavaScript-only native profile (`excludes python`, `-J-Xmx4g`) aligned with `polyglot-engine`'s JS-only native profile.
+  - `native-full`: Full dual-language (**Python + JavaScript**) native build profile (`-J-Xmx8g`, `--parallelism=4`) preserved for **16 GB+ RAM systems**.
+- **Blocker Classification:** **Host RAM Ceiling (Environment Limitation)** — Spring Boot AOT passed, but no native executable (`polyglot-webflux.exe` / `polyglot-webflux-full.exe`) could be generated on `7.33 GB` RAM. On a **16 GB+ RAM** machine with Visual Studio 2022 C++ Build Tools:
+```cmd
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+cd polyglot-webflux
+
+REM Option A: JavaScript-only native executable
+mvn -Pnative clean prepare-package native:compile -DskipTests
+target\polyglot-webflux.exe
+
+REM Option B: Full Python + JavaScript native executable (16 GB+ RAM recommended)
+mvn -Pnative-full clean prepare-package native:compile -DskipTests
+target\polyglot-webflux-full.exe
+```
+
+---
+
+## 20. Week 4 — Reactive MongoDB Script CRUD & Zero-Serialization Data Binding
+
+### Script CRUD APIs (`scripts` Collection)
+- **Model & Repository:** `ScriptDocument` (`id`, `name`, `language`, `code`, `createdAt`, `updatedAt`) & `ScriptRepository extends ReactiveMongoRepository<ScriptDocument, String>` (`findAllByOrderByUpdatedAtDesc()`).
+- **Endpoints (`/api/scripts` & `/api/v1/scripts`):**
+  - `POST /api/scripts` -> `201 Created` (sets millisecond-truncated `Instant` timestamps `createdAt` & `updatedAt`)
+  - `GET /api/scripts` -> `200 OK` (sorted newest-first by `updatedAt`)
+  - `GET /api/scripts/{id}` -> `200 OK` or `404 Not Found` (`RESOURCE_NOT_FOUND`)
+  - `PUT /api/scripts/{id}` -> `200 OK` (preserves original `createdAt`, refreshes `updatedAt`)
+  - `DELETE /api/scripts/{id}` -> `204 No Content` or `404 Not Found`
+- **Restart Persistence Proof:** Saved script `6b20185840c278a7e80da2e1` on Server #1 (`18081`), stopped Server #1, launched fresh Server #2 (`18082`), reloaded identical script (`HTTP 200`), confirmed `products` count remained `5` (idempotent `DataSeeder`), updated while preserving `createdAt`, deleted (`204`), and verified subsequent `GET` returned `404`.
+
+### Zero-Serialization Product Data Binding (`POST /api/data/execute` & `/api/v1/data/execute`)
+1. Validates `DataExecutionRequest` (`productId`, `language`, `code`, optional `timeoutMs`).
+2. Loads `ProductDocument` reactively from MongoDB `products` (`404 RESOURCE_NOT_FOUND` if absent).
+3. Builds a mutable Java `LinkedHashMap<String, Object>` (`id`, `product`, `basePrice`, `demandFactor`, `sales`) directly in JVM heap memory — zero JSON stringification between Java and guest runtime.
+4. Passes map directly into `ExecutionService.executeWithData(...)` -> `PolyglotExecutionService.executeWithData(...)` on `polyglot-worker-*`.
+5. Returns `DataExecutionResponse` (`execution` summary + live `mutatedData` map).
+   - **Live Python Proof (`prod-101`):** Computed `adjustedPrice = 1740.0` (`Cloud Compute Plan`) mutated directly inside `mutatedData`.
+   - **Live JavaScript Proof (`prod-102`):** Computed `discountedPrice = 765.0` (`Enterprise License`) mutated directly inside `mutatedData`.
+
+---
+
+## 21. CORS, Security & Frontend Coordination Notes
+
+- **CORS Verification (`OPTIONS` Preflight):** Both `http://localhost:5173` and `http://localhost:3000` return `200 OK` with exact `Access-Control-Allow-Origin` headers across `/api/scripts` and `/api/data/execute`.
+- **Sandbox Security Verification:** Live JVM requests confirmed Python file writes (`PermissionError: Operation not permitted`) and socket connections (`socket was excluded`) are blocked without host filesystem/network compromise.
+- **Known Limitations / Team Gaps:**
+  1. **Native Binary (`polyglot-webflux.exe`):** Blocked on 8 GB / 7.33 GB RAM host during GraalVM static analysis; requires 16 GB+ host for full WebFlux+MongoDB+GraalJS+Truffle native build.
+  2. **Cold GraalPy Latency (~11–15s on first JVM execution):** First Python execution after JVM startup exceeds the default `10000 ms` timeout; callers (like `polyglotmesh-frontend/src/App.jsx` with `timeoutMs: 25000`, and Postman collection examples) should pass `timeoutMs: 25000` on cold first-run requests or warm Python after boot.
+  3. **Frontend Integration (`polyglotmesh-frontend/src/App.jsx`):** Frontend still uses `localStorage`, hardcoded `MOCK_MONGO_PRODUCTS`, and simulated `+ 16 ms` REST comparison metrics. See [Frontend Integration Guide](docs/FRONTEND_INTEGRATION_GUIDE.md).
+
+---
+
+## 22. Extended Documentation Deliverables
+
+- [Frontend Integration Contract](docs/FRONTEND_INTEGRATION_GUIDE.md)
+- [MongoDB & GraalVM Native Image Guide](docs/MONGODB_AND_NATIVE_GUIDE.md)
+- [Final Review Prep, Weekly Write-Ups & Viva Q&A](docs/FINAL_PROJECT_REVIEW_PREP.md)
+- [Complete Postman Collection (Week 1–4)](postman/PolyglotMesh-WebFlux-API.postman_collection.json)
