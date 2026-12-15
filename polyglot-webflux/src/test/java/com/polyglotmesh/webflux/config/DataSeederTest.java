@@ -4,7 +4,9 @@ import com.polyglotmesh.webflux.model.ProductDocument;
 import com.polyglotmesh.webflux.repository.ProductRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.reactivestreams.Publisher;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.repository.query.FluentQuery;
@@ -58,6 +60,17 @@ class DataSeederTest {
                 .expectNext(0L)
                 .verifyComplete();
         assertEquals(5, repository.store.size());
+    }
+
+    @Test
+    @DisplayName("run catches unreachable MongoDB startup errors gracefully without crashing application startup")
+    void testRunHandlesMongoErrorGracefully() {
+        ProductRepository failingRepo = Mockito.mock(ProductRepository.class);
+        Mockito.when(failingRepo.count()).thenReturn(Mono.error(new IllegalStateException("Connection refused")));
+
+        DataSeeder seeder = new DataSeeder(failingRepo);
+        seeder.run(new DefaultApplicationArguments());
+        Mockito.verify(failingRepo).count();
     }
 
     private static final class InMemoryProductRepository implements ProductRepository {

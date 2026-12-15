@@ -1,19 +1,27 @@
 package com.polyglotmesh.webflux.config;
 
+import com.polyglotmesh.model.BenchmarkResponse;
+import com.polyglotmesh.model.ConcurrentBenchmarkResult;
 import com.polyglotmesh.model.ExecutionRequest;
 import com.polyglotmesh.model.ExecutionResponse;
+import com.polyglotmesh.service.ConcurrentBenchmarkService;
+import com.polyglotmesh.service.PolyglotBenchmarkService;
 import com.polyglotmesh.service.PolyglotExecutionService;
 import com.polyglotmesh.webflux.dto.BenchmarkRequestDto;
 import com.polyglotmesh.webflux.dto.BenchmarkResponseDto;
 import com.polyglotmesh.webflux.dto.ConcurrentBenchmarkResponseDto;
+import com.polyglotmesh.webflux.dto.DataExecutionRequest;
+import com.polyglotmesh.webflux.dto.DataExecutionResponse;
 import com.polyglotmesh.webflux.dto.ErrorResponse;
 import com.polyglotmesh.webflux.dto.ExecutionRequestDto;
 import com.polyglotmesh.webflux.dto.ExecutionResponseDto;
 import com.polyglotmesh.webflux.dto.HealthResponse;
 import com.polyglotmesh.webflux.dto.LanguageInfoDto;
+import com.polyglotmesh.webflux.dto.ScriptRequestDto;
 import com.polyglotmesh.webflux.dto.StartupMetricsResponse;
 import com.polyglotmesh.webflux.dto.SupportedLanguagesResponse;
 import com.polyglotmesh.webflux.model.ProductDocument;
+import com.polyglotmesh.webflux.model.ScriptDocument;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.aot.hint.MemberCategory;
@@ -54,6 +62,11 @@ class NativeRuntimeHintsConfigTest {
                 SupportedLanguagesResponse.class,
                 ErrorResponse.class,
                 ProductDocument.class,
+                ScriptDocument.class,
+                ScriptRequestDto.class,
+                DataExecutionRequest.class,
+                DataExecutionResponse.class,
+                DataExecutionResponse.ExecutionSummary.class,
                 ExecutionRequest.class,
                 ExecutionResponse.class
         );
@@ -106,6 +119,12 @@ class NativeRuntimeHintsConfigTest {
         assertTrue(RuntimeHintsPredicates.reflection()
                 .onMethod(ExecutionResponse.class, "isSuccess")
                 .test(hints));
+
+        // Merged engine benchmark and concurrency types automatically activated
+        assertTrue(RuntimeHintsPredicates.reflection().onType(BenchmarkResponse.class).test(hints));
+        assertTrue(RuntimeHintsPredicates.reflection().onType(ConcurrentBenchmarkResult.class).test(hints));
+        assertTrue(RuntimeHintsPredicates.reflection().onType(PolyglotBenchmarkService.class).test(hints));
+        assertTrue(RuntimeHintsPredicates.reflection().onType(ConcurrentBenchmarkService.class).test(hints));
 
         // Approved narrow field hints extracted from polyglot-engine native metadata audit
         assertTrue(RuntimeHintsPredicates.reflection()

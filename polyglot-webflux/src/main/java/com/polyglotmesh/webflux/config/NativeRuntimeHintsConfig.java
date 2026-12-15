@@ -5,14 +5,18 @@ import com.polyglotmesh.model.ExecutionResponse;
 import com.polyglotmesh.webflux.dto.BenchmarkRequestDto;
 import com.polyglotmesh.webflux.dto.BenchmarkResponseDto;
 import com.polyglotmesh.webflux.dto.ConcurrentBenchmarkResponseDto;
+import com.polyglotmesh.webflux.dto.DataExecutionRequest;
+import com.polyglotmesh.webflux.dto.DataExecutionResponse;
 import com.polyglotmesh.webflux.dto.ErrorResponse;
 import com.polyglotmesh.webflux.dto.ExecutionRequestDto;
 import com.polyglotmesh.webflux.dto.ExecutionResponseDto;
 import com.polyglotmesh.webflux.dto.HealthResponse;
 import com.polyglotmesh.webflux.dto.LanguageInfoDto;
+import com.polyglotmesh.webflux.dto.ScriptRequestDto;
 import com.polyglotmesh.webflux.dto.StartupMetricsResponse;
 import com.polyglotmesh.webflux.dto.SupportedLanguagesResponse;
 import com.polyglotmesh.webflux.model.ProductDocument;
+import com.polyglotmesh.webflux.model.ScriptDocument;
 import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.ReflectionHints;
 import org.springframework.aot.hint.ResourceHints;
@@ -47,6 +51,11 @@ import java.util.List;
         SupportedLanguagesResponse.class,
         ErrorResponse.class,
         ProductDocument.class,
+        ScriptDocument.class,
+        ScriptRequestDto.class,
+        DataExecutionRequest.class,
+        DataExecutionResponse.class,
+        DataExecutionResponse.ExecutionSummary.class,
         ExecutionRequest.class,
         ExecutionResponse.class
 })

@@ -97,6 +97,23 @@ public class GlobalExceptionHandler {
         return Mono.just(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(errorResponse));
     }
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public Mono<ResponseEntity<ErrorResponse>> handleResourceNotFound(
+            ResourceNotFoundException ex, ServerWebExchange exchange) {
+        String path = exchange.getRequest().getPath().value();
+        log.warn("Resource not found on path {}: {}", path, ex.getMessage());
+
+        ErrorResponse errorResponse = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "RESOURCE_NOT_FOUND",
+                "Not Found",
+                ex.getMessage(),
+                path,
+                List.of(ex.getMessage())
+        );
+        return Mono.just(ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public Mono<ResponseEntity<ErrorResponse>> handleResponseStatusException(
             ResponseStatusException ex, ServerWebExchange exchange) {

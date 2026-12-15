@@ -155,4 +155,22 @@ class GlobalExceptionHandlerTest {
                 })
                 .verifyComplete();
     }
+
+    @Test
+    @DisplayName("Handle ResourceNotFoundException returns HTTP 404 Not Found with RESOURCE_NOT_FOUND code")
+    void testHandleResourceNotFoundException() {
+        ResourceNotFoundException ex = new ResourceNotFoundException("Script not found with id: s-404");
+
+        StepVerifier.create(exceptionHandler.handleResourceNotFound(ex, exchange))
+                .assertNext(response -> {
+                    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+                    ErrorResponse body = response.getBody();
+                    assertNotNull(body);
+                    assertFalse(body.isSuccess());
+                    assertEquals("RESOURCE_NOT_FOUND", body.getErrorCode());
+                    assertEquals(404, body.getStatus());
+                    assertTrue(body.getMessage().contains("s-404"));
+                })
+                .verifyComplete();
+    }
 }

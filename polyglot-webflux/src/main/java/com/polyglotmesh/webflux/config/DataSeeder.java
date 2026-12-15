@@ -68,12 +68,18 @@ public class DataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        seedIfEmpty()
-                .onErrorResume(ex -> {
-                    log.warn("Skipping MongoDB demonstration product seed on startup (database unreachable): {}",
-                            ex.getMessage());
-                    return Mono.just(0L);
-                })
-                .block(Duration.ofSeconds(10));
+        try {
+            seedIfEmpty()
+                    .timeout(Duration.ofSeconds(3))
+                    .onErrorResume(ex -> {
+                        log.warn("Skipping MongoDB demonstration product seed on startup (database unreachable): {}",
+                                ex.getMessage());
+                        return Mono.just(0L);
+                    })
+                    .block(Duration.ofSeconds(5));
+        } catch (RuntimeException ex) {
+            log.warn("Skipping MongoDB demonstration product seed due to startup timeout/error: {}",
+                    ex.getMessage());
+        }
     }
 }
