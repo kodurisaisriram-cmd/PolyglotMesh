@@ -45,7 +45,7 @@
 | :--- | :--- | :--- | :--- |
 | `polyglot-engine/` | GraalVM Execution & Benchmark Core | Aakash Verma | `PolyglotExecutionService`, `PolyglotBenchmarkService`, `ConcurrentBenchmarkService`, engine `StartupMetricsService`, `ProductDataBindingService`, Native Image agent metadata |
 | `polyglot-webflux/` | Spring Boot 3 Reactive Backend | Meemansa Sakhla | Non-blocking REST APIs (`/api/*` & `/api/v1/*`), Reactor bounded thread isolation, Reactive MongoDB persistence (`scripts` & `products`), Spring AOT & Native reflection hints, integration tests, Postman suite |
-| `polyglotmesh-frontend/` | React + Monaco Web UI | Sachin & Sai | Browser IDE, Monaco Editor tabs, execution console, and API consumer |
+| `polyglotmesh-frontend/` | React + Monaco Web UI | Aakash Verma | Browser IDE, Monaco Editor tabs, execution console, and API consumer |
 
 ---
 
