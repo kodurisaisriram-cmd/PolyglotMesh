@@ -27,6 +27,10 @@ public class StartupMetricsResponse {
     private Instant readyTimestamp;
     private Instant timestamp;
     private String engineStartupIntegration;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Long firstExecutionTimeMs;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Long engineTotalStartupTimeMs;
 
     public StartupMetricsResponse() {
     }
@@ -157,5 +161,21 @@ public class StartupMetricsResponse {
 
     public void setEngineStartupIntegration(String engineStartupIntegration) {
         this.engineStartupIntegration = engineStartupIntegration;
+    }
+
+    public Long getFirstExecutionTimeMs() {
+        return firstExecutionTimeMs;
+    }
+
+    public void setFirstExecutionTimeMs(Long firstExecutionTimeMs) {
+        this.firstExecutionTimeMs = firstExecutionTimeMs;
+    }
+
+    public Long getEngineTotalStartupTimeMs() {
+        return engineTotalStartupTimeMs;
+    }
+
+    public void setEngineTotalStartupTimeMs(Long engineTotalStartupTimeMs) {
+        this.engineTotalStartupTimeMs = engineTotalStartupTimeMs;
     }
 }

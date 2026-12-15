@@ -384,4 +384,27 @@ class ExecutionControllerTest {
                 .jsonPath("$.success").isEqualTo(true)
                 .jsonPath("$.output").isEqualTo("Recovered and Operational");
     }
+
+    @Test
+    @DisplayName("POST /api/execute canonical path executes JS code and GET /api/execute/status returns INTEGRATED")
+    void testCanonicalExecuteEndpointsWork() {
+        webTestClient.get()
+                .uri("/api/execute/status")
+                .accept(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.integrationState").isEqualTo("INTEGRATED");
+
+        webTestClient.post()
+                .uri("/api/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(new ExecutionRequestDto("js", "console.log(21 + 21);", 5000L))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.success").isEqualTo(true)
+                .jsonPath("$.language").isEqualTo("javascript")
+                .jsonPath("$.output").isEqualTo("42");
+    }
 }

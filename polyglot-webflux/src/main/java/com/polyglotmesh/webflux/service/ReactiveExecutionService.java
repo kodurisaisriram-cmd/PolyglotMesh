@@ -9,7 +9,9 @@ import com.polyglotmesh.webflux.dto.ExecutionResponseDto;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
@@ -33,13 +35,23 @@ public class ReactiveExecutionService implements ExecutionService {
     private final LanguageService languageService;
     private final PolyglotEngineProperties properties;
     private final Scheduler executionScheduler;
+    private final com.polyglotmesh.service.StartupMetricsService engineStartupMetricsService;
 
     public ReactiveExecutionService(PolyglotExecutionService engine,
                                     LanguageService languageService,
                                     PolyglotEngineProperties properties) {
+        this(engine, languageService, properties, null);
+    }
+
+    @Autowired
+    public ReactiveExecutionService(PolyglotExecutionService engine,
+                                    LanguageService languageService,
+                                    PolyglotEngineProperties properties,
+                                    @Nullable com.polyglotmesh.service.StartupMetricsService engineStartupMetricsService) {
         this.engine = engine;
         this.languageService = languageService;
         this.properties = properties;
+        this.engineStartupMetricsService = engineStartupMetricsService;
         this.executionScheduler = Schedulers.newBoundedElastic(
                 properties.getThreadPoolSize(),
                 properties.getTaskQueueCapacity(),
@@ -95,6 +107,10 @@ public class ReactiveExecutionService implements ExecutionService {
                 .map(response -> {
                     log.debug("Execution completed: success={}, time={} ms on thread [{}]",
                             response.isSuccess(), response.getExecutionTimeMs(), Thread.currentThread().getName());
+
+                    if (response.isSuccess() && engineStartupMetricsService != null) {
+                        engineStartupMetricsService.recordFirstExecution(response.getExecutionTimeMs());
+                    }
 
                     String output = response.getOutput() != null ? response.getOutput() : "";
                     String formattedError = response.isSuccess()

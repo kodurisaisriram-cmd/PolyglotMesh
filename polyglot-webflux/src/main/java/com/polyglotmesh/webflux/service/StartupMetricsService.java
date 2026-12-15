@@ -1,11 +1,14 @@
 package com.polyglotmesh.webflux.service;
 
+import com.polyglotmesh.model.StartupMetrics;
 import com.polyglotmesh.webflux.WebfluxApplication;
 import com.polyglotmesh.webflux.dto.StartupMetricsResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -26,6 +29,7 @@ public class StartupMetricsService implements ApplicationListener<ApplicationRea
     private static final String ENGINE_STARTUP_CLASS = "com.polyglotmesh.service.StartupMetricsService";
 
     private final RuntimeMetricsProvider runtimeMetricsProvider;
+    private final com.polyglotmesh.service.StartupMetricsService engineStartupMetricsService;
     private final long serviceInitNanos;
     private final boolean engineStartupAvailable;
     private final AtomicBoolean readyRecorded = new AtomicBoolean(false);
@@ -35,9 +39,17 @@ public class StartupMetricsService implements ApplicationListener<ApplicationRea
     private volatile Instant readyTimestamp;
 
     public StartupMetricsService(RuntimeMetricsProvider runtimeMetricsProvider) {
+        this(runtimeMetricsProvider, null);
+    }
+
+    @Autowired
+    public StartupMetricsService(
+            RuntimeMetricsProvider runtimeMetricsProvider,
+            @Nullable com.polyglotmesh.service.StartupMetricsService engineStartupMetricsService) {
         this.runtimeMetricsProvider = runtimeMetricsProvider;
+        this.engineStartupMetricsService = engineStartupMetricsService;
         this.serviceInitNanos = System.nanoTime();
-        this.engineStartupAvailable = isClassPresent(ENGINE_STARTUP_CLASS);
+        this.engineStartupAvailable = engineStartupMetricsService != null || isClassPresent(ENGINE_STARTUP_CLASS);
     }
 
     @Override
@@ -91,6 +103,13 @@ public class StartupMetricsService implements ApplicationListener<ApplicationRea
         response.setReadyTimestamp(readyTimestamp);
         response.setTimestamp(Instant.now());
         response.setEngineStartupIntegration(engineStartupAvailable ? "INTEGRATED" : "PENDING_MERGE");
+        if (engineStartupMetricsService != null) {
+            StartupMetrics engineMetrics = engineStartupMetricsService.getStartupMetrics();
+            if (engineStartupMetricsService.isFirstExecutionRecorded()) {
+                response.setFirstExecutionTimeMs(engineMetrics.getFirstExecutionTimeMs());
+                response.setEngineTotalStartupTimeMs(engineMetrics.getTotalStartupTimeMs());
+            }
+        }
         return response;
     }
 

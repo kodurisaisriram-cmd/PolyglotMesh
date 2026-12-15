@@ -48,30 +48,47 @@ class ReactiveBenchmarkServiceTest {
     }
 
     @Test
-    @DisplayName("ReflectiveBenchmarkEngineGateway accurately reports PENDING_MERGE on current develop artifact")
-    void testReflectiveGatewayDetectsMissingEngineBenchmarkClass() {
+    @DisplayName("ReflectiveBenchmarkEngineGateway links and invokes merged PolyglotBenchmarkService")
+    void testReflectiveGatewayLinksMergedEngineBenchmarkClass() {
         ReflectiveBenchmarkEngineGateway gateway = new ReflectiveBenchmarkEngineGateway(new PolyglotExecutionService());
 
-        assertFalse(gateway.isAvailable());
-        assertThrows(EngineUnavailableException.class,
-                () -> gateway.benchmark("python", "print('hello')"));
+        assertTrue(gateway.isAvailable());
+        BenchmarkResponseDto result = gateway.benchmark("js", "console.log(10 + 20);");
+        assertTrue(result.isSuccess());
+        assertEquals("30", result.getOutput());
+        assertTrue(result.getPolyglotTimeMs() >= 1);
+        assertTrue(result.getMockRestTimeMs() > result.getPolyglotTimeMs());
     }
 
     @Test
-    @DisplayName("ReflectiveConcurrentBenchmarkGateway accurately reports PENDING_MERGE on current develop artifact")
-    void testReflectiveConcurrentGatewayDetectsMissingEngineClass() {
+    @DisplayName("ReflectiveConcurrentBenchmarkGateway links merged ConcurrentBenchmarkService")
+    void testReflectiveConcurrentGatewayLinksMergedEngineClass() {
         ReflectiveConcurrentBenchmarkGateway gateway =
                 new ReflectiveConcurrentBenchmarkGateway(new PolyglotExecutionService());
 
-        assertFalse(gateway.isEngineServiceAvailable());
-        assertThrows(EngineUnavailableException.class, () -> gateway.runConcurrencyTest(10));
+        assertTrue(gateway.isEngineServiceAvailable());
+        ConcurrentBenchmarkResponseDto result = gateway.runConcurrencyTest(2);
+        assertEquals(2, result.getTotalRequests());
+        assertEquals(2, result.getSuccessfulRequests());
+        assertEquals(ReflectiveConcurrentBenchmarkGateway.SOURCE_ENGINE_SERVICE, result.getExecutionSource());
     }
 
     @Test
-    @DisplayName("ReactiveBenchmarkService emits EngineUnavailableException when PolyglotBenchmarkService is unavailable")
+    @DisplayName("ReactiveBenchmarkService emits EngineUnavailableException when benchmark gateway is unavailable")
     void testRunBenchmarkEmitsUnavailableWhenEngineMissing() {
-        ReflectiveBenchmarkEngineGateway gateway = new ReflectiveBenchmarkEngineGateway(new PolyglotExecutionService());
-        ReactiveBenchmarkService service = new ReactiveBenchmarkService(gateway, languageService, benchmarkScheduler);
+        BenchmarkEngineGateway unavailableGateway = new BenchmarkEngineGateway() {
+            @Override
+            public boolean isAvailable() {
+                return false;
+            }
+
+            @Override
+            public BenchmarkResponseDto benchmark(String engineLanguageId, String code) {
+                throw new EngineUnavailableException("Unavailable");
+            }
+        };
+        ReactiveBenchmarkService service =
+                new ReactiveBenchmarkService(unavailableGateway, languageService, benchmarkScheduler);
 
         assertFalse(service.isBenchmarkEngineAvailable());
 
@@ -233,9 +250,21 @@ class ReactiveBenchmarkServiceTest {
             }
         };
 
+        ConcurrentBenchmarkGateway unavailableEngineGateway = new ConcurrentBenchmarkGateway() {
+            @Override
+            public boolean isEngineServiceAvailable() {
+                return false;
+            }
+
+            @Override
+            public ConcurrentBenchmarkResponseDto runConcurrencyTest(int tasks) {
+                throw new EngineUnavailableException("Unavailable");
+            }
+        };
+
         ReactiveBenchmarkService service = new ReactiveBenchmarkService(
                 new ReflectiveBenchmarkEngineGateway(new PolyglotExecutionService()),
-                new ReflectiveConcurrentBenchmarkGateway(new PolyglotExecutionService()),
+                unavailableEngineGateway,
                 blockingStub,
                 languageService,
                 tightProps,

@@ -28,7 +28,7 @@ class BenchmarkControllerTest {
     private WebTestClient webTestClient;
 
     @Test
-    @DisplayName("GET /api/v1/benchmark/status reports PENDING_MERGE, concurrency bounds, and virtualThreadsEnabled")
+    @DisplayName("GET /api/v1/benchmark/status reports INTEGRATED engine, concurrency bounds, and virtualThreadsEnabled")
     void testGetBenchmarkStatusVersionedPath() {
         webTestClient.get()
                 .uri("/api/v1/benchmark/status")
@@ -36,20 +36,20 @@ class BenchmarkControllerTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.benchmarkEngineAvailable").isEqualTo(false)
+                .jsonPath("$.benchmarkEngineAvailable").isEqualTo(true)
                 .jsonPath("$.requiredEngineClass").isEqualTo("com.polyglotmesh.service.PolyglotBenchmarkService")
-                .jsonPath("$.integrationState").isEqualTo("PENDING_MERGE")
-                .jsonPath("$.concurrentBenchmarkEngineAvailable").isEqualTo(false)
-                .jsonPath("$.concurrentExecutionMode").isEqualTo("WEBFLUX_BOUNDED_EXECUTOR")
+                .jsonPath("$.integrationState").isEqualTo("INTEGRATED")
+                .jsonPath("$.concurrentBenchmarkEngineAvailable").isEqualTo(true)
+                .jsonPath("$.concurrentExecutionMode").isEqualTo("ENGINE_CONCURRENT_BENCHMARK_SERVICE")
                 .jsonPath("$.defaultConcurrencyTasks").isEqualTo(10)
                 .jsonPath("$.minConcurrencyTasks").isEqualTo(1)
                 .jsonPath("$.maxConcurrencyTasks").isEqualTo(50)
                 .jsonPath("$.virtualThreadsEnabled").isEqualTo(true)
-                .jsonPath("$.sourceBranch").isEqualTo("feature/backend-graalvm");
+                .jsonPath("$.sourceBranch").isEqualTo("develop");
     }
 
     @Test
-    @DisplayName("GET /api/benchmark/status canonical path reports PENDING_MERGE status")
+    @DisplayName("GET /api/benchmark/status canonical path reports INTEGRATED status")
     void testGetBenchmarkStatusCanonicalPath() {
         webTestClient.get()
                 .uri("/api/benchmark/status")
@@ -57,25 +57,33 @@ class BenchmarkControllerTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.integrationState").isEqualTo("PENDING_MERGE")
+                .jsonPath("$.integrationState").isEqualTo("INTEGRATED")
                 .jsonPath("$.virtualThreadsEnabled").isEqualTo(true);
     }
 
     @Test
-    @DisplayName("POST /api/v1/benchmark returns HTTP 503 ENGINE_UNAVAILABLE while PolyglotBenchmarkService is unmerged")
-    void testPostBenchmarkReturns503WhenPendingMerge() {
-        BenchmarkRequestDto request = new BenchmarkRequestDto("python", "print('Benchmark Test')");
+    @DisplayName("POST /api/v1/benchmark executes live PolyglotBenchmarkService and returns speedup metrics")
+    void testPostBenchmarkLiveEngineExecution() {
+        BenchmarkRequestDto request = new BenchmarkRequestDto("python", "print(10 + 20)");
 
-        webTestClient.post()
+        BenchmarkResponseDto response = webTestClient.post()
                 .uri("/api/v1/benchmark")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(request)
                 .exchange()
-                .expectStatus().isEqualTo(503)
-                .expectBody()
-                .jsonPath("$.success").isEqualTo(false)
-                .jsonPath("$.status").isEqualTo(503)
-                .jsonPath("$.errorCode").isEqualTo("ENGINE_UNAVAILABLE");
+                .expectStatus().isOk()
+                .expectBody(BenchmarkResponseDto.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertNotNull(response);
+        assertTrue(response.isSuccess());
+        assertEquals("python", response.getLanguage());
+        assertTrue(response.getPolyglotTimeMs() >= 1);
+        assertTrue(response.getMockRestTimeMs() > response.getPolyglotTimeMs());
+        assertTrue(response.getSpeedupRatio() >= 1.0);
+        assertTrue(response.getLatencySavedMs() > 0);
+        assertEquals("30", response.getOutput());
     }
 
     @Test
@@ -184,7 +192,7 @@ class BenchmarkControllerTest {
         assertTrue(result.getTotalWallClockTimeMs() >= 1);
         assertTrue(result.getAverageLatencyMs() >= 0.0);
         assertTrue(result.getRequestsPerSecond() > 0.0);
-        assertEquals("WEBFLUX_BOUNDED_EXECUTOR", result.getExecutionSource());
+        assertEquals("ENGINE_CONCURRENT_BENCHMARK_SERVICE", result.getExecutionSource());
     }
 
     @Test

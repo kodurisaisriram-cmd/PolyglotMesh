@@ -35,7 +35,7 @@ class StartupMetricsServiceTest {
         assertTrue(snapshot.isUptimeSupported());
         assertEquals("JVM", snapshot.getRuntimeMode());
         assertEquals("1234@host", snapshot.getRuntimeId());
-        assertEquals("PENDING_MERGE", snapshot.getEngineStartupIntegration());
+        assertEquals("INTEGRATED", snapshot.getEngineStartupIntegration());
     }
 
     @Test
@@ -131,6 +131,23 @@ class StartupMetricsServiceTest {
         assertNotNull(provider.getRuntimeId());
         assertFalse(provider.getRuntimeId().isBlank());
         assertEquals("JVM", provider.getRuntimeMode());
+    }
+
+    @Test
+    @DisplayName("Exposes recorded first-execution engine metrics when integrated with StartupMetricsService bean")
+    void testEngineStartupMetricsPropagation() {
+        RuntimeMetricsProvider provider = new StubRuntimeMetricsProvider(200L, "4321@host", "JVM");
+        com.polyglotmesh.service.StartupMetricsService engineMetrics =
+                new com.polyglotmesh.service.StartupMetricsService(System.currentTimeMillis(), 120L, "JVM-GRAALVM-21");
+        StartupMetricsService service = new StartupMetricsService(provider, engineMetrics);
+
+        assertNull(service.getStartupMetrics().getFirstExecutionTimeMs());
+        engineMetrics.recordFirstExecution(45L);
+
+        StartupMetricsResponse snapshot = service.getStartupMetrics();
+        assertEquals(45L, snapshot.getFirstExecutionTimeMs());
+        assertEquals(165L, snapshot.getEngineTotalStartupTimeMs());
+        assertEquals("INTEGRATED", snapshot.getEngineStartupIntegration());
     }
 
     private record StubRuntimeMetricsProvider(Long uptimeMs, String runtimeId, String runtimeMode)

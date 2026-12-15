@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
  * Provides the frontend with language metadata, aliases, and Monaco editor mappings.
  */
 @RestController
-@RequestMapping("/api/v1/languages")
+@RequestMapping({"/api/v1/languages", "/api/languages"})
 public class LanguageController {
 
     private static final Logger log = LoggerFactory.getLogger(LanguageController.class);

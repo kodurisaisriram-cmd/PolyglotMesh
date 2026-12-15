@@ -45,13 +45,6 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- GraalVM Polyglot Engine Integration -->
-        <dependency>
-            <groupId>com.polyglotmesh</groupId>
-            <artifactId>polyglot-engine</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
-        </dependency>
-
         <!-- Spring Boot Actuator for health monitoring and metrics -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -103,8 +96,37 @@
     </build>
 
     <profiles>
+        <!-- Default JVM Profile: Includes both GraalPy (Python) and GraalJS (JavaScript) for development, tests, and JAR packaging -->
+        <profile>
+            <id>jvm-python</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>com.polyglotmesh</groupId>
+                    <artifactId>polyglot-engine</artifactId>
+                    <version>1.0.0-SNAPSHOT</version>
+                </dependency>
+            </dependencies>
+        </profile>
+
+        <!-- Native Image Profile: Matches polyglot-engine's 8 GB AOT profile (Java + GraalJS) by excluding GraalPy transitively -->
         <profile>
             <id>native</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.polyglotmesh</groupId>
+                    <artifactId>polyglot-engine</artifactId>
+                    <version>1.0.0-SNAPSHOT</version>
+                    <exclusions>
+                        <exclusion>
+                            <groupId>org.graalvm.polyglot</groupId>
+                            <artifactId>python</artifactId>
+                        </exclusion>
+                    </exclusions>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>
@@ -118,6 +140,38 @@
                                 <buildArg>-Ob</buildArg>
                                 <buildArg>--parallelism=2</buildArg>
                                 <buildArg>-J-Xmx4g</buildArg>
+                                <buildArg>--no-fallback</buildArg>
+                                <buildArg>-H:+ReportExceptionStackTraces</buildArg>
+                            </buildArgs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Full Dual-Language Native Profile (Python + JavaScript): For 16 GB+ RAM machines -->
+        <profile>
+            <id>native-full</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.polyglotmesh</groupId>
+                    <artifactId>polyglot-engine</artifactId>
+                    <version>1.0.0-SNAPSHOT</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>polyglot-webflux-full</imageName>
+                            <mainClass>com.polyglotmesh.webflux.WebfluxApplication</mainClass>
+                            <buildArgs>
+                                <!-- Higher-memory configuration for full GraalPy + GraalJS + WebFlux + MongoDB AOT image -->
+                                <buildArg>-Ob</buildArg>
+                                <buildArg>--parallelism=4</buildArg>
+                                <buildArg>-J-Xmx8g</buildArg>
                                 <buildArg>--no-fallback</buildArg>
                                 <buildArg>-H:+ReportExceptionStackTraces</buildArg>
                             </buildArgs>

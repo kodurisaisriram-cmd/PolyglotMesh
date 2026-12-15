@@ -13,7 +13,7 @@ import reactor.core.publisher.Mono;
  * Reactive REST Controller providing health status for the polyglot-webflux module.
  */
 @RestController
-@RequestMapping("/api/v1/health")
+@RequestMapping({"/api/v1/health", "/api/health"})
 public class HealthController {
 
     private static final Logger log = LoggerFactory.getLogger(HealthController.class);

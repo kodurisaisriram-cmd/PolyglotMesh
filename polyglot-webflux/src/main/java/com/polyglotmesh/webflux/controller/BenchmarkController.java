@@ -101,7 +101,8 @@ public class BenchmarkController {
         status.put("minConcurrencyTasks", properties.getMinConcurrencyTasks());
         status.put("maxConcurrencyTasks", properties.getMaxConcurrencyTasks());
         status.put("virtualThreadsEnabled", virtualThreadsEnabled);
-        status.put("sourceBranch", "feature/backend-graalvm");
+        status.put("sourceBranch", "develop");
+        status.put("mockRestBaselineNote", "mockRestTimeMs simulates network + JSON serialization overhead and is not a live REST server measurement");
         status.put("reactiveBridge", "Mono.fromCallable + Schedulers.newBoundedElastic");
         return Mono.just(ResponseEntity.ok(status));
     }

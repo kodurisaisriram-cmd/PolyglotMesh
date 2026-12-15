@@ -32,6 +32,19 @@ class HealthControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/health canonical path returns HTTP 200 with UP status")
+    void testCanonicalHealthEndpointReturnsUp() {
+        webTestClient.get()
+                .uri("/api/health")
+                .accept(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("UP")
+                .jsonPath("$.module").isEqualTo("polyglot-webflux");
+    }
+
+    @Test
     @DisplayName("GET /actuator/health returns HTTP 200 with UP status")
     void testActuatorHealthEndpointReturnsUp() {
         webTestClient.get()

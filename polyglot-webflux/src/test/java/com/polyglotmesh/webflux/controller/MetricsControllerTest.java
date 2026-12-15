@@ -37,7 +37,7 @@ class MetricsControllerTest {
                 .jsonPath("$.uptimeSupported").isEqualTo(true)
                 .jsonPath("$.readyTimestamp").isNotEmpty()
                 .jsonPath("$.timestamp").isNotEmpty()
-                .jsonPath("$.engineStartupIntegration").isEqualTo("PENDING_MERGE");
+                .jsonPath("$.engineStartupIntegration").isEqualTo("INTEGRATED");
     }
 
     @Test

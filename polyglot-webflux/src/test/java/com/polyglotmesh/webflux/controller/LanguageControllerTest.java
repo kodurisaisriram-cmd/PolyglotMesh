@@ -42,4 +42,16 @@ class LanguageControllerTest {
                 .jsonPath("$.maxTimeoutMs").isEqualTo(30000)
                 .jsonPath("$.maxCodeLength").isEqualTo(20000);
     }
+
+    @Test
+    @DisplayName("GET /api/languages canonical path returns supported languages")
+    void testGetSupportedLanguagesCanonicalPath() {
+        webTestClient.get()
+                .uri("/api/languages")
+                .accept(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.languages.length()").isEqualTo(2);
+    }
 }

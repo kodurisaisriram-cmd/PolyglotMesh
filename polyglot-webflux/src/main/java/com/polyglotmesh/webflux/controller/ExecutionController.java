@@ -21,7 +21,7 @@ import java.util.Map;
  * Reactive REST Controller handling code execution requests across polyglot languages.
  */
 @RestController
-@RequestMapping("/api/v1/execute")
+@RequestMapping({"/api/v1/execute", "/api/execute"})
 public class ExecutionController {
 
     private static final Logger log = LoggerFactory.getLogger(ExecutionController.class);
